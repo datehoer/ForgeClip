@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ForgeClip Settings</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;600;700&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+                "inverse-surface": "#2e3034",
+                "on-primary-container": "#fefcff",
+                "secondary-container": "#e0dfe4",
+                "surface-container-highest": "#e2e2e7",
+                "outline-variant": "#c1c6d7",
+                "error": "#ba1a1a",
+                "on-surface": "#1a1c1f",
+                "primary": "#0058bc",
+                "tertiary-fixed-dim": "#f1c100",
+                "inverse-on-surface": "#f0f0f5",
+                "on-primary-fixed-variant": "#004493",
+                "on-tertiary": "#ffffff",
+                "on-surface-variant": "#414755",
+                "surface-variant": "#e2e2e7",
+                "surface": "#f9f9fe",
+                "error-container": "#ffdad6",
+                "outline": "#717786",
+                "on-error-container": "#93000a",
+                "on-background": "#1a1c1f",
+                "tertiary-container": "#d0a600",
+                "on-secondary": "#ffffff",
+                "surface-container-low": "#f3f3f8",
+                "primary-fixed-dim": "#adc6ff",
+                "on-error": "#ffffff",
+                "surface-bright": "#f9f9fe",
+                "on-primary": "#ffffff",
+                "on-secondary-fixed": "#1a1b1f",
+                "surface-container": "#ededf2",
+                "surface-container-lowest": "#ffffff",
+                "inverse-primary": "#adc6ff",
+                "secondary-fixed": "#e3e2e7",
+                "on-tertiary-fixed-variant": "#584400",
+                "tertiary-fixed": "#ffe08b",
+                "surface-tint": "#005bc1",
+                "background": "#f9f9fe",
+                "on-tertiary-container": "#4f3d00",
+                "surface-container-high": "#e8e8ed",
+                "on-secondary-container": "#626267",
+                "on-tertiary-fixed": "#241a00",
+                "primary-container": "#0070eb",
+                "tertiary": "#745b00",
+                "on-primary-fixed": "#001a41",
+                "secondary": "#5d5e63",
+                "surface-dim": "#d9dade",
+                "primary-fixed": "#d8e2ff",
+                "secondary-fixed-dim": "#c6c6cb",
+                "on-secondary-fixed-variant": "#46464b"
+        },
+        "borderRadius": {
+                "DEFAULT": "0.25rem",
+                "lg": "0.5rem",
+                "xl": "0.75rem",
+                "full": "9999px"
+        },
+        "spacing": {
+                "margin-sm": "12px",
+                "margin-xs": "8px",
+                "gutter": "12px",
+                "margin-md": "16px",
+                "item-padding-h": "14px",
+                "unit": "4px",
+                "item-padding-v": "10px"
+        },
+        "fontFamily": {
+                "headline-md": [
+                        "Inter"
+                ],
+                "label-caps": [
+                        "Inter"
+                ],
+                "body-md": [
+                        "Inter"
+                ],
+                "code-snippet": [
+                        "JetBrains Mono"
+                ],
+                "body-sm": [
+                        "Inter"
+                ]
+        },
+        "fontSize": {
+                "headline-md": [
+                        "18px",
+                        {
+                                "lineHeight": "24px",
+                                "fontWeight": "600"
+                        }
+                ],
+                "label-caps": [
+                        "10px",
+                        {
+                                "lineHeight": "12px",
+                                "letterSpacing": "0.05em",
+                                "fontWeight": "700"
+                        }
+                ],
+                "body-md": [
+                        "14px",
+                        {
+                                "lineHeight": "20px",
+                                "fontWeight": "450"
+                        }
+                ],
+                "code-snippet": [
+                        "12px",
+                        {
+                                "lineHeight": "16px",
+                                "fontWeight": "400"
+                        }
+                ],
+                "body-sm": [
+                        "13px",
+                        {
+                                "lineHeight": "18px",
+                                "fontWeight": "400"
+                        }
+                ]
+        }
+},
+    },
+  }
+</script>
+<style>
+  body {
+    background-color: transparent;
+  }
+  .mac-window {
+    box-shadow: 0 20px 40px -10px rgba(0,0,0,0.2), 0 0 0 1px rgba(0,0,0,0.05);
+  }
+  
+  /* Toggle Switch Styles */
+  .toggle-checkbox:checked {
+    right: 0;
+    border-color: #0058bc;
+  }
+  .toggle-checkbox:checked + .toggle-label {
+    background-color: #0058bc;
+  }
+  .toggle-checkbox:checked + .toggle-label:after {
+    transform: translateX(100%);
+    border-color: white;
+  }
+</style>
+</head>
+<body class="bg-surface-container-low min-h-screen flex items-center justify-center p-8 text-on-surface font-body-md">
+<div class="mac-window bg-surface/90 backdrop-blur-xl w-full max-w-3xl rounded-xl overflow-hidden flex flex-col h-[600px] border border-outline-variant/30">
+<!-- Top Nav / Toolbar -->
+<header class="flex justify-between items-center w-full px-margin-md py-margin-sm border-b border-outline-variant/20 bg-surface/60 backdrop-blur-xl shrink-0 z-10">
+<!-- Mac Window Controls Placeholder -->
+<div class="flex gap-2 w-16">
+<div class="w-3 h-3 rounded-full bg-[#FF5F56] border border-[#E0443E]"></div>
+<div class="w-3 h-3 rounded-full bg-[#FFBD2E] border border-[#DEA123]"></div>
+<div class="w-3 h-3 rounded-full bg-[#27C93F] border border-[#1AAB29]"></div>
+</div>
+<!-- Centered Nav Tabs -->
+<nav class="flex gap-1 bg-surface-container-high p-1 rounded-lg">
+<button class="px-4 py-1.5 rounded-md bg-surface shadow-sm text-primary font-headline-md text-body-md flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px]">settings</span>
+          General
+        </button>
+<button class="px-4 py-1.5 rounded-md text-on-surface-variant hover:bg-surface-variant/50 transition-colors font-headline-md text-body-md flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px]">lock</span>
+          Privacy
+        </button>
+<button class="px-4 py-1.5 rounded-md text-on-surface-variant hover:bg-surface-variant/50 transition-colors font-headline-md text-body-md flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px]">account_circle</span>
+          Account
+        </button>
+</nav>
+<div class="w-16"></div> <!-- Spacer for balance -->
+</header>
+<!-- Main Content Area -->
+<main class="flex-1 overflow-y-auto p-8 relative">
+<div class="max-w-xl mx-auto space-y-8">
+<!-- Section: General -->
+<section class="space-y-6">
+<h2 class="font-headline-md text-headline-md text-on-surface border-b border-outline-variant/30 pb-2">Behavior</h2>
+<!-- History Count -->
+<div class="flex items-center justify-between">
+<div class="space-y-1">
+<label class="font-body-md text-body-md text-on-surface block">Maximum history size</label>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Number of items to keep before deleting oldest.</p>
+</div>
+<div class="flex items-center gap-2 bg-surface-container rounded-md border border-outline-variant/40 px-2 py-1">
+<input class="w-20 bg-transparent border-none text-right focus:ring-0 font-code-snippet text-code-snippet p-0 m-0" type="number" value="1000"/>
+<span class="font-body-sm text-body-sm text-on-surface-variant">clips</span>
+</div>
+</div>
+<!-- Shortcut -->
+<div class="flex items-center justify-between">
+<div class="space-y-1">
+<label class="font-body-md text-body-md text-on-surface block">Global Shortcut</label>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Shortcut to summon ForgeClip anywhere.</p>
+</div>
+<button class="flex items-center gap-1 bg-surface-container hover:bg-surface-variant transition-colors rounded-md border border-outline-variant/40 px-3 py-1.5">
+<span class="font-headline-md text-headline-md">⌘</span>
+<span class="font-headline-md text-headline-md">⇧</span>
+<span class="font-headline-md text-headline-md">V</span>
+</button>
+</div>
+<div class="h-px bg-outline-variant/20 w-full my-4"></div>
+<!-- Toggles -->
+<div class="space-y-4">
+<div class="flex items-center justify-between">
+<div class="space-y-1">
+<label class="font-body-md text-body-md text-on-surface block">Auto-paste</label>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Automatically paste content to active app upon selection.</p>
+</div>
+<!-- Toggle -->
+<div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+<input checked="" class="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer z-10 top-0 left-0 m-0 p-0 shadow-sm transition-transform duration-200 ease-in-out transform translate-x-5 border-primary" id="toggle1" name="toggle" type="checkbox"/>
+<label class="toggle-label block overflow-hidden h-5 rounded-full bg-primary cursor-pointer border border-transparent" for="toggle1"></label>
+</div>
+</div>
+<div class="flex items-center justify-between">
+<div class="space-y-1">
+<label class="font-body-md text-body-md text-on-surface block">Show Source App</label>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Display the application where the clip was copied from.</p>
+</div>
+<!-- Toggle -->
+<div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+<input class="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border border-outline-variant appearance-none cursor-pointer z-10 top-0 left-0 m-0 p-0 shadow-sm transition-transform duration-200 ease-in-out" id="toggle2" name="toggle" type="checkbox"/>
+<label class="toggle-label block overflow-hidden h-5 rounded-full bg-surface-container-high cursor-pointer border border-outline-variant/50" for="toggle2"></label>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</body></html>

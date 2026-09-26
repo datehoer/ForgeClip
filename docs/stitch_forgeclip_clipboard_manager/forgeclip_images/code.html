@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ForgeClip - Images</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;600;700&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "inverse-primary": "#adc6ff",
+                        "error": "#ba1a1a",
+                        "tertiary": "#745b00",
+                        "surface-container": "#ededf2",
+                        "on-secondary-fixed-variant": "#46464b",
+                        "on-secondary-container": "#626267",
+                        "surface-tint": "#005bc1",
+                        "surface-dim": "#d9dade",
+                        "surface-container-lowest": "#ffffff",
+                        "on-secondary": "#ffffff",
+                        "primary-container": "#0070eb",
+                        "on-primary-container": "#fefcff",
+                        "tertiary-fixed-dim": "#f1c100",
+                        "on-surface-variant": "#414755",
+                        "secondary-fixed": "#e3e2e7",
+                        "on-primary-fixed": "#001a41",
+                        "inverse-surface": "#2e3034",
+                        "on-tertiary-container": "#4f3d00",
+                        "surface-bright": "#f9f9fe",
+                        "on-surface": "#1a1c1f",
+                        "on-error-container": "#93000a",
+                        "on-primary-fixed-variant": "#004493",
+                        "on-background": "#1a1c1f",
+                        "tertiary-fixed": "#ffe08b",
+                        "on-primary": "#ffffff",
+                        "surface-container-highest": "#e2e2e7",
+                        "primary-fixed": "#d8e2ff",
+                        "primary": "#0058bc",
+                        "surface-container-high": "#e8e8ed",
+                        "primary-fixed-dim": "#adc6ff",
+                        "inverse-on-surface": "#f0f0f5",
+                        "outline-variant": "#c1c6d7",
+                        "outline": "#717786",
+                        "on-secondary-fixed": "#1a1b1f",
+                        "surface-variant": "#e2e2e7",
+                        "secondary-fixed-dim": "#c6c6cb",
+                        "on-tertiary-fixed": "#241a00",
+                        "on-tertiary": "#ffffff",
+                        "tertiary-container": "#d0a600",
+                        "background": "#f9f9fe",
+                        "on-tertiary-fixed-variant": "#584400",
+                        "secondary-container": "#e0dfe4",
+                        "secondary": "#5d5e63",
+                        "on-error": "#ffffff",
+                        "surface-container-low": "#f3f3f8",
+                        "error-container": "#ffdad6",
+                        "surface": "#f9f9fe"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "item-padding-h": "14px",
+                        "unit": "4px",
+                        "margin-md": "16px",
+                        "margin-sm": "12px",
+                        "gutter": "12px",
+                        "margin-xs": "8px",
+                        "item-padding-v": "10px"
+                    },
+                    "fontFamily": {
+                        "headline-md": ["Inter"],
+                        "body-md": ["Inter"],
+                        "body-sm": ["Inter"],
+                        "code-snippet": ["JetBrains Mono"],
+                        "label-caps": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-md": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "450" }],
+                        "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+                        "code-snippet": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+                        "label-caps": ["10px", { "lineHeight": "12px", "letterSpacing": "0.05em", "fontWeight": "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body {
+            background-color: theme('colors.background');
+            color: theme('colors.on-background');
+        }
+        /* Custom scrollbar for webkit */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: theme('colors.outline-variant');
+            border-radius: theme('borderRadius.full');
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: theme('colors.outline');
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden antialiased selection:bg-primary selection:text-on-primary">
+<!-- SideNavBar -->
+<nav class="h-full w-64 fixed left-0 top-0 flex flex-col bg-surface/80 dark:bg-surface-dim/80 backdrop-blur-xl border-r border-outline-variant/20 z-50">
+<div class="px-margin-md py-6 flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary font-headline-md text-headline-md font-bold">F</div>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface dark:text-inverse-on-surface">ForgeClip</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Professional Clipboard</p>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto py-2 flex flex-col gap-unit">
+<!-- Inactive Tab -->
+<a class="text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-highest/50 dark:hover:bg-surface-variant/20 rounded-lg mx-2 my-1 px-item-padding-h py-item-padding-v flex items-center gap-3 transition-colors duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="content_paste">content_paste</span>
+<span class="font-body-md text-body-md">All Clips</span>
+</a>
+<!-- Inactive Tab -->
+<a class="text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-highest/50 dark:hover:bg-surface-variant/20 rounded-lg mx-2 my-1 px-item-padding-h py-item-padding-v flex items-center gap-3 transition-colors duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="push_pin">push_pin</span>
+<span class="font-body-md text-body-md">Pinned</span>
+</a>
+<!-- Inactive Tab -->
+<a class="text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-highest/50 dark:hover:bg-surface-variant/20 rounded-lg mx-2 my-1 px-item-padding-h py-item-padding-v flex items-center gap-3 transition-colors duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+<span class="font-body-md text-body-md">Code Snippets</span>
+</a>
+<!-- Inactive Tab -->
+<a class="text-on-surface-variant dark:text-outline-variant hover:bg-surface-container-highest/50 dark:hover:bg-surface-variant/20 rounded-lg mx-2 my-1 px-item-padding-h py-item-padding-v flex items-center gap-3 transition-colors duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="link">link</span>
+<span class="font-body-md text-body-md">Links</span>
+</a>
+<!-- Active Tab -->
+<a class="bg-primary dark:bg-primary-container text-on-primary dark:text-on-primary-container rounded-lg mx-2 my-1 px-item-padding-h py-item-padding-v flex items-center gap-3 scale-[0.98] transition-transform duration-150 ease-out" href="#">
+<span class="material-symbols-outlined" data-icon="image">image</span>
+<span class="font-body-md text-body-md font-semibold">Images</span>
+</a>
+</div>
+</nav>
+<!-- Main Content Area -->
+<main class="flex-1 ml-64 flex flex-col h-full bg-surface-container-lowest relative">
+<!-- TopNavBar -->
+<header class="docked full-width top-0 sticky z-40 bg-surface/70 dark:bg-surface-dim/70 backdrop-blur-xl border-b border-surface-container flex justify-between items-center w-full px-margin-md py-3">
+<div class="flex-1 max-w-2xl">
+<div class="relative group">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" data-icon="search">search</span>
+<input class="w-full bg-surface-container-low border border-surface-variant rounded-full py-2 pl-10 pr-4 font-body-md text-body-md focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all text-on-surface placeholder:text-on-surface-variant/60" placeholder="Search images..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-2 ml-4">
+<button class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-variant/30 dark:hover:bg-inverse-surface/30 transition-all">
+<span class="material-symbols-outlined" data-icon="sync">sync</span>
+</button>
+<button class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-variant/30 dark:hover:bg-inverse-surface/30 transition-all">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+</button>
+</div>
+</header>
+<!-- Split View Content -->
+<div class="flex-1 flex overflow-hidden">
+<!-- Grid View (Left Pane) -->
+<div class="flex-1 overflow-y-auto p-margin-md border-r border-surface-container bg-surface-container-low/30">
+<div class="mb-4 flex items-center justify-between">
+<h2 class="font-headline-md text-headline-md text-on-surface">Recent Images</h2>
+<div class="flex gap-2">
+<span class="px-2 py-1 rounded bg-surface-container text-on-surface-variant font-label-caps text-label-caps flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="grid_view">grid_view</span> Grid
+                        </span>
+</div>
+</div>
+<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-gutter">
+<!-- Image Item 1 -->
+<div class="group relative bg-surface rounded-xl overflow-hidden border border-surface-variant hover:border-primary/30 transition-colors cursor-pointer shadow-sm hover:shadow-md flex flex-col h-48 ring-2 ring-primary ring-offset-1 ring-offset-surface-container-lowest">
+<div class="relative flex-1 bg-surface-container-low overflow-hidden">
+<img alt="Abstract gradient background" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="A sleek, modern abstract background featuring smooth gradient waves in deep blues and vibrant purples. The aesthetic is clean and high-tech, suitable for a professional design asset. The lighting is soft and diffused, creating a premium glassmorphic feel that aligns with a polished UI." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAuyK0CBGYkl0cjal4E1T07AmuA9HgQc2arjfON5d7ESg3mn4IwrndNXUddQa8vXnC-pUodpdGVVdObdHqFamtahUbEDFHHke1R8DR53QU0uQ_V_cusF6SoQ9q7IJc82CBzjKg1GrwJueabjLgX-e5ZtrLJtEo2JMRLVh4iRymoxd0zMUNCT40LHopoXcLUWsloStBR8rJbM4PG-aKle7hsFYY78qLQQBdOZWraVVfq8oWJ5pOhiBI2gtIqXpyIctWFK8dFaPY1Y5s"/>
+<div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-surface/80 backdrop-blur-md rounded-md p-1 shadow-sm">
+<button class="p-1 rounded hover:bg-surface-variant text-on-surface-variant hover:text-on-surface transition-colors" title="Copy">
+<span class="material-symbols-outlined text-[16px]" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded hover:bg-surface-variant text-on-surface-variant hover:text-on-surface transition-colors" title="Pin">
+<span class="material-symbols-outlined text-[16px]" data-icon="push_pin">push_pin</span>
+</button>
+</div>
+<span class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface/80 backdrop-blur-md text-on-surface font-label-caps text-label-caps border border-surface-variant/50">PNG</span>
+</div>
+<div class="p-3 bg-surface border-t border-surface-variant flex justify-between items-center h-14">
+<div class="truncate">
+<p class="font-body-sm text-body-sm text-on-surface truncate">Hero_Gradient_v2.png</p>
+<p class="font-label-caps text-label-caps text-on-surface-variant mt-0.5 truncate">Figma • 10 mins ago</p>
+</div>
+</div>
+</div>
+<!-- Image Item 2 -->
+<div class="group relative bg-surface rounded-xl overflow-hidden border border-surface-variant hover:border-outline-variant transition-colors cursor-pointer shadow-sm hover:shadow-md flex flex-col h-48">
+<div class="relative flex-1 bg-surface-container-lowest overflow-hidden flex items-center justify-center p-4">
+<img alt="Data dashboard screenshot" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500" data-alt="A detailed screenshot of a complex data dashboard interface, displaying various charts, graphs, and metrics. The style is crisp and professional, utilizing a light mode theme with subtle gray backgrounds and bright data visualization accents. The image captures a clean, functional workspace environment." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBxgmzqQNp0ikUF4mo0RTq2UDb0VfcQ8XHy9KPMfWbxYChLCo1fZozDmA3agBgtXQgFjY8VyjfLZxIsPigUBMSNR-akZSw6WMAofHPVLX3UBwkm6YHFdAEOe5zImEhvfNQOqDCZrE-arDTY18O2W_Ps-_rrYzlTgscFr_l3wZx7FujOa5-2ozw2oRjlo_ch_WX93eet5KVvTTCA_9EcG12K5iv_pOqgSxwdM1uzN8oAVOs5bkXGE7wSOF-P3OVm_lqAzugUTC4r6do"/>
+<div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-surface/80 backdrop-blur-md rounded-md p-1 shadow-sm">
+<button class="p-1 rounded hover:bg-surface-variant text-on-surface-variant hover:text-on-surface transition-colors" title="Copy">
+<span class="material-symbols-outlined text-[16px]" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded hover:bg-surface-variant text-on-surface-variant hover:text-on-surface transition-colors" title="Pin">
+<span class="material-symbols-outlined text-[16px]" data-icon="push_pin">push_pin</span>
+</button>
+</div>
+<span class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface/80 backdrop-blur-md text-on-surface font-label-caps text-label-caps border border-surface-variant/50">JPG</span>
+</div>
+<div class="p-3 bg-surface border-t border-surface-variant flex justify-between items-center h-14">
+<div class="truncate">
+<p class="font-body-sm text-body-sm text-on-surface truncate">Dashboard_metrics_Q3.jpg</p>
+<p class="font-label-caps text-label-caps text-on-surface-variant mt-0.5 truncate">Safari • 1 hour ago</p>
+</div>
+</div>
+</div>
+<!-- Image Item 3 -->
+<div class="group relative bg-surface rounded-xl overflow-hidden border border-surface-variant hover:border-outline-variant transition-colors cursor-pointer shadow-sm hover:shadow-md flex flex-col h-48">
+<div class="relative flex-1 bg-surface-container-low overflow-hidden">
+<img alt="3D glass render" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="A high-quality 3D render featuring frosted glass shapes interacting with geometric solid forms. The scene is lit with sophisticated studio lighting, creating soft shadows and bright highlights. The color palette is minimal, focusing on frosted whites and pale lavenders, perfectly matching a premium, modern UI aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBpAe3x5432UCGbWuV3gHmZX7GTRmUNtNF1C7IY3M4mp26s9RcLD1DPI7YyVNs7r7EknCqdCdfCO6VqSSXxuYfIXKt8Lrd806oe7suRDnOey7BTapeZ5-QtrqgGRoIENWqLT5zgRHAwLyFjm7wEAkU93NwueCUzh3krjgi9J49oYRL6b2KDW5rNDuJEviT-cbzh_1Jg7HOiIhQPkl9DgMaWKssYxSHVynA1x1vVJfN7cw0U1tz8ubbiaoC6aXZm3oCySFRJqfDj9O4"/>
+<div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-surface/80 backdrop-blur-md rounded-md p-1 shadow-sm">
+<button class="p-1 rounded hover:bg-surface-variant text-on-surface-variant hover:text-on-surface transition-colors" title="Copy">
+<span class="material-symbols-outlined text-[16px]" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded hover:bg-surface-variant text-on-surface-variant hover:text-on-surface transition-colors" title="Pin">
+<span class="material-symbols-outlined text-[16px]" data-icon="push_pin">push_pin</span>
+</button>
+</div>
+<span class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface/80 backdrop-blur-md text-on-surface font-label-caps text-label-caps border border-surface-variant/50">WEBP</span>
+</div>
+<div class="p-3 bg-surface border-t border-surface-variant flex justify-between items-center h-14">
+<div class="truncate">
+<p class="font-body-sm text-body-sm text-on-surface truncate">Glass_Shapes_Asset.webp</p>
+<p class="font-label-caps text-label-caps text-on-surface-variant mt-0.5 truncate">Slack • 2 hours ago</p>
+</div>
+</div>
+</div>
+<!-- Image Item 4 -->
+<div class="group relative bg-surface rounded-xl overflow-hidden border border-surface-variant hover:border-outline-variant transition-colors cursor-pointer shadow-sm hover:shadow-md flex flex-col h-48">
+<div class="relative flex-1 bg-surface-container-low overflow-hidden flex items-center justify-center p-2">
+<div class="w-full h-full border border-dashed border-outline-variant/50 rounded flex items-center justify-center bg-surface">
+<span class="material-symbols-outlined text-outline-variant text-4xl" data-icon="broken_image">broken_image</span>
+</div>
+<div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-surface/80 backdrop-blur-md rounded-md p-1 shadow-sm">
+<button class="p-1 rounded hover:bg-surface-variant text-on-surface-variant hover:text-on-surface transition-colors" title="Copy">
+<span class="material-symbols-outlined text-[16px]" data-icon="content_copy">content_copy</span>
+</button>
+<button class="p-1 rounded hover:bg-surface-variant text-on-surface-variant hover:text-on-surface transition-colors" title="Pin">
+<span class="material-symbols-outlined text-[16px]" data-icon="push_pin">push_pin</span>
+</button>
+</div>
+<span class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface/80 backdrop-blur-md text-on-surface font-label-caps text-label-caps border border-surface-variant/50">SVG</span>
+</div>
+<div class="p-3 bg-surface border-t border-surface-variant flex justify-between items-center h-14">
+<div class="truncate">
+<p class="font-body-sm text-body-sm text-on-surface truncate">App_Icon_Vector.svg</p>
+<p class="font-label-caps text-label-caps text-on-surface-variant mt-0.5 truncate">Finder • Yesterday</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Preview Pane (Right Pane) -->
+<div class="w-80 lg:w-96 bg-surface flex flex-col border-l border-surface-container relative z-10 shadow-[-4px_0_24px_rgba(0,0,0,0.02)]">
+<!-- Preview Header -->
+<div class="p-margin-md border-b border-surface-container flex items-center justify-between bg-surface/80 backdrop-blur-md sticky top-0 z-20">
+<h3 class="font-headline-md text-headline-md text-on-surface truncate pr-4">Hero_Gradient_v2.png</h3>
+<button class="p-1.5 rounded-md hover:bg-surface-variant text-on-surface-variant transition-colors">
+<span class="material-symbols-outlined" data-icon="close">close</span>
+</button>
+</div>
+<div class="flex-1 overflow-y-auto">
+<!-- Image Container -->
+<div class="p-margin-md flex justify-center bg-surface-container-low/50 border-b border-surface-container">
+<div class="rounded-lg overflow-hidden border border-surface-variant shadow-sm max-h-[300px] w-full flex items-center justify-center bg-surface relative checkerboard-bg">
+<!-- CSS checkerboard for transparent images -->
+<style>
+                                .checkerboard-bg {
+                                    background-image: linear-gradient(45deg, #e2e2e7 25%, transparent 25%), linear-gradient(-45deg, #e2e2e7 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e2e2e7 75%), linear-gradient(-45deg, transparent 75%, #e2e2e7 75%);
+                                    background-size: 20px 20px;
+                                    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+                                }
+                            </style>
+<img alt="Abstract gradient background preview" class="max-w-full max-h-[300px] object-contain relative z-10" data-alt="A large, detailed preview of an abstract background image. The design features smooth, sweeping gradient waves blending deep oceanic blues with vibrant neon purples. The aesthetic is extremely polished, resembling high-end modern UI assets. The lighting is soft, creating a glassmorphic depth effect against a clean workspace background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBgR6Iv8MksIqm3GKcw41K--laYMlHkMm-G8BxO4IdPsOeCMg7OS9CB-FT2EdQqe7e2hksPG7GKKK_JVChazaBQXdWit2lsbj0ssrtor_8SU9f1uU-2Re0p-deIHHxEFdnYRQYmz7JNFcpRjBHVCPiBvf6yeWotj4EXCsqdV_LMZTBoKrbBj16j_ZD_rfohrezKc49WFuzuOSRlMCzuA22-2SmHuCeBHUUXD4kUUIbn7YULs1p_-Gi-z09wPdjXPL4VlPdodPi9_bQ"/>
+</div>
+</div>
+<!-- Actions -->
+<div class="p-margin-md flex gap-2 border-b border-surface-container">
+<button class="flex-1 bg-primary text-on-primary py-2 px-4 rounded-lg font-body-md text-body-md font-semibold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-[18px]" data-icon="content_copy">content_copy</span>
+                            Copy Image
+                        </button>
+<button class="w-10 h-10 bg-surface-container border border-surface-variant text-on-surface rounded-lg flex items-center justify-center hover:bg-surface-variant transition-colors" title="Save As...">
+<span class="material-symbols-outlined text-[18px]" data-icon="download">download</span>
+</button>
+<button class="w-10 h-10 bg-surface-container border border-surface-variant text-on-surface rounded-lg flex items-center justify-center hover:bg-surface-variant transition-colors" title="Share">
+<span class="material-symbols-outlined text-[18px]" data-icon="share">share</span>
+</button>
+</div>
+<!-- Metadata -->
+<div class="p-margin-md">
+<h4 class="font-label-caps text-label-caps text-on-surface-variant mb-3 uppercase">Details</h4>
+<div class="space-y-4">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px]" data-icon="aspect_ratio">aspect_ratio</span>
+</div>
+<div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Dimensions</p>
+<p class="font-body-md text-body-md text-on-surface font-medium">1920 × 1080 px</p>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px]" data-icon="hard_drive">hard_drive</span>
+</div>
+<div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">File Size</p>
+<p class="font-body-md text-body-md text-on-surface font-medium">2.4 MB</p>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px]" data-icon="schedule">schedule</span>
+</div>
+<div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Copied At</p>
+<p class="font-body-md text-body-md text-on-surface font-medium">Oct 24, 2023 at 10:42 AM</p>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px]" data-icon="desktop_windows">desktop_windows</span>
+</div>
+<div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Source Application</p>
+<div class="flex items-center gap-1.5 mt-0.5">
+<div class="w-4 h-4 rounded-sm bg-[#F24E1E] flex items-center justify-center">
+<!-- Fake Figma logo icon -->
+<span class="text-white text-[8px] font-bold">F</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface font-medium">Figma</p>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-6 pt-4 border-t border-surface-container">
+<h4 class="font-label-caps text-label-caps text-on-surface-variant mb-3 uppercase">Extracted Colors</h4>
+<div class="flex gap-2">
+<div class="w-8 h-8 rounded-md bg-[#2B4162] border border-surface-variant shadow-sm cursor-pointer hover:scale-110 transition-transform" title="#2B4162"></div>
+<div class="w-8 h-8 rounded-md bg-[#FA9C7A] border border-surface-variant shadow-sm cursor-pointer hover:scale-110 transition-transform" title="#FA9C7A"></div>
+<div class="w-8 h-8 rounded-md bg-[#E0E5EC] border border-surface-variant shadow-sm cursor-pointer hover:scale-110 transition-transform" title="#E0E5EC"></div>
+<div class="w-8 h-8 rounded-md bg-[#121212] border border-surface-variant shadow-sm cursor-pointer hover:scale-110 transition-transform" title="#121212"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

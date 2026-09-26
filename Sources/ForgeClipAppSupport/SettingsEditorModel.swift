@@ -1,0 +1,143 @@
+import Combine
+import Foundation
+import ForgeClipCore
+
+@MainActor
+public final class SettingsEditorModel: ObservableObject {
+    @Published public var maxHistoryCountText: String
+    @Published public var maxContentLengthText: String
+    @Published public var launchAtLogin: Bool
+    @Published public var recordSensitiveContent: Bool
+    @Published public var enableSensitiveDetection: Bool
+    @Published public var defaultHotkey: String
+    @Published public var pasteAfterSelection: Bool
+    @Published public var showSourceApp: Bool
+    @Published public var newExcludedBundleID: String = ""
+    @Published public private(set) var excludedBundleIDs: [String]
+    @Published public private(set) var lastErrorMessage: String?
+    @Published public private(set) var lastSavedMessage: String?
+
+    private let settingsService: SettingsService
+
+    public init(settingsService: SettingsService) {
+        self.settingsService = settingsService
+        let settings = settingsService.settings
+        maxHistoryCountText = "\(settings.maxHistoryCount)"
+        maxContentLengthText = "\(settings.maxContentLength)"
+        launchAtLogin = settings.launchAtLogin
+        recordSensitiveContent = settings.recordSensitiveContent
+        enableSensitiveDetection = settings.enableSensitiveDetection
+        defaultHotkey = settings.defaultHotkey
+        pasteAfterSelection = settings.pasteAfterSelection
+        showSourceApp = settings.showSourceApp
+        excludedBundleIDs = Self.normalizedBundleIDs(settings.excludedBundleIDs)
+    }
+
+    @discardableResult
+    public func addExcludedBundleID() -> Bool {
+        let normalized = Self.normalizedBundleID(newExcludedBundleID)
+        guard !normalized.isEmpty,
+              !excludedBundleIDs.contains(normalized)
+        else {
+            return false
+        }
+
+        excludedBundleIDs.append(normalized)
+        excludedBundleIDs.sort()
+        newExcludedBundleID = ""
+        lastErrorMessage = nil
+        lastSavedMessage = nil
+        return true
+    }
+
+    public func removeExcludedBundleID(_ bundleID: String) {
+        let normalized = Self.normalizedBundleID(bundleID)
+        excludedBundleIDs.removeAll { $0 == normalized }
+        lastErrorMessage = nil
+        lastSavedMessage = nil
+    }
+
+    public func reload() {
+        apply(settingsService.settings)
+        newExcludedBundleID = ""
+        lastErrorMessage = nil
+        lastSavedMessage = nil
+    }
+
+    @discardableResult
+    public func save() -> Bool {
+        guard let maxHistoryCount = positiveInteger(maxHistoryCountText) else {
+            lastErrorMessage = "Max history count must be a positive integer"
+            lastSavedMessage = nil
+            return false
+        }
+
+        guard let maxContentLength = positiveInteger(maxContentLengthText) else {
+            lastErrorMessage = "Max content length must be a positive integer"
+            lastSavedMessage = nil
+            return false
+        }
+
+        do {
+            try settingsService.update { settings in
+                settings.maxHistoryCount = maxHistoryCount
+                settings.maxContentLength = maxContentLength
+                settings.launchAtLogin = launchAtLogin
+                settings.recordSensitiveContent = recordSensitiveContent
+                settings.enableSensitiveDetection = enableSensitiveDetection
+                settings.defaultHotkey = defaultHotkey
+                settings.pasteAfterSelection = pasteAfterSelection
+                settings.showSourceApp = showSourceApp
+                settings.excludedBundleIDs = excludedBundleIDs
+            }
+            apply(settingsService.settings)
+            lastErrorMessage = nil
+            lastSavedMessage = "Settings saved"
+            return true
+        } catch {
+            lastErrorMessage = "Unable to save settings: \(String(describing: type(of: error)))"
+            lastSavedMessage = nil
+            return false
+        }
+    }
+
+    private func apply(_ settings: ForgeClipSettings) {
+        maxHistoryCountText = "\(settings.maxHistoryCount)"
+        maxContentLengthText = "\(settings.maxContentLength)"
+        launchAtLogin = settings.launchAtLogin
+        recordSensitiveContent = settings.recordSensitiveContent
+        enableSensitiveDetection = settings.enableSensitiveDetection
+        defaultHotkey = settings.defaultHotkey
+        pasteAfterSelection = settings.pasteAfterSelection
+        showSourceApp = settings.showSourceApp
+        excludedBundleIDs = Self.normalizedBundleIDs(settings.excludedBundleIDs)
+    }
+
+    private func positiveInteger(_ value: String) -> Int? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let intValue = Int(trimmed), intValue > 0 else {
+            return nil
+        }
+        return intValue
+    }
+
+    private static func normalizedBundleID(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private static func normalizedBundleIDs(_ values: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+
+        for value in values {
+            let normalized = normalizedBundleID(value)
+            guard !normalized.isEmpty, !seen.contains(normalized) else {
+                continue
+            }
+            seen.insert(normalized)
+            result.append(normalized)
+        }
+
+        return result.sorted()
+    }
+}

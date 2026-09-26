@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ForgeClip - Search Results</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;600;700&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "tertiary-fixed-dim": "#f1c100",
+                      "on-secondary-fixed-variant": "#46464b",
+                      "surface-dim": "#d9dade",
+                      "on-primary-container": "#fefcff",
+                      "surface-variant": "#e2e2e7",
+                      "background": "#f9f9fe",
+                      "on-tertiary-fixed": "#241a00",
+                      "on-tertiary": "#ffffff",
+                      "surface-container-high": "#e8e8ed",
+                      "on-surface-variant": "#414755",
+                      "secondary": "#5d5e63",
+                      "primary": "#0058bc",
+                      "on-error-container": "#93000a",
+                      "inverse-surface": "#2e3034",
+                      "on-secondary-container": "#626267",
+                      "on-primary-fixed": "#001a41",
+                      "primary-container": "#0070eb",
+                      "inverse-primary": "#adc6ff",
+                      "tertiary": "#745b00",
+                      "outline-variant": "#c1c6d7",
+                      "on-secondary": "#ffffff",
+                      "error": "#ba1a1a",
+                      "tertiary-fixed": "#ffe08b",
+                      "tertiary-container": "#d0a600",
+                      "on-primary-fixed-variant": "#004493",
+                      "surface": "#f9f9fe",
+                      "on-background": "#1a1c1f",
+                      "surface-container-highest": "#e2e2e7",
+                      "surface-container": "#ededf2",
+                      "on-tertiary-container": "#4f3d00",
+                      "surface-container-low": "#f3f3f8",
+                      "error-container": "#ffdad6",
+                      "on-surface": "#1a1c1f",
+                      "surface-bright": "#f9f9fe",
+                      "secondary-fixed": "#e3e2e7",
+                      "primary-fixed-dim": "#adc6ff",
+                      "on-error": "#ffffff",
+                      "secondary-fixed-dim": "#c6c6cb",
+                      "on-secondary-fixed": "#1a1b1f",
+                      "surface-container-lowest": "#ffffff",
+                      "on-tertiary-fixed-variant": "#584400",
+                      "outline": "#717786",
+                      "inverse-on-surface": "#f0f0f5",
+                      "surface-tint": "#005bc1",
+                      "secondary-container": "#e0dfe4",
+                      "on-primary": "#ffffff",
+                      "primary-fixed": "#d8e2ff"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "margin-xs": "8px",
+                      "gutter": "12px",
+                      "item-padding-v": "10px",
+                      "item-padding-h": "14px",
+                      "margin-sm": "12px",
+                      "margin-md": "16px",
+                      "unit": "4px"
+              },
+              "fontFamily": {
+                      "body-md": [
+                              "Inter"
+                      ],
+                      "headline-md": [
+                              "Inter"
+                      ],
+                      "body-sm": [
+                              "Inter"
+                      ],
+                      "code-snippet": [
+                              "JetBrains Mono"
+                      ],
+                      "label-caps": [
+                              "Inter"
+                      ]
+              },
+              "fontSize": {
+                      "body-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "fontWeight": "450"
+                              }
+                      ],
+                      "headline-md": [
+                              "18px",
+                              {
+                                      "lineHeight": "24px",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-sm": [
+                              "13px",
+                              {
+                                      "lineHeight": "18px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "code-snippet": [
+                              "12px",
+                              {
+                                      "lineHeight": "16px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "label-caps": [
+                              "10px",
+                              {
+                                      "lineHeight": "12px",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "700"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+      </script>
+<style>
+        .material-symbols-outlined {
+          font-variation-settings:
+          'FILL' 0,
+          'wght' 400,
+          'GRAD' 0,
+          'opsz' 24
+        }
+        
+        /* Glassmorphism utilities */
+        .glass-panel {
+            background: rgba(249, 249, 254, 0.7); /* surface color with opacity */
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(193, 198, 215, 0.2); /* outline-variant */
+        }
+
+        .highlight {
+            background-color: rgba(0, 112, 235, 0.15); /* primary-container */
+            color: #0058bc; /* primary */
+            font-weight: 600;
+            border-radius: 2px;
+            padding: 0 2px;
+        }
+
+        /* Custom Scrollbar for sleekness */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(113, 119, 134, 0.2);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(113, 119, 134, 0.4);
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background h-screen w-full flex overflow-hidden font-body-md">
+<!-- Top Navigation Placeholder (Hidden for this specific layout as it's a structural shell, focusing on the panel content) -->
+<!-- Side Navigation Shell -->
+<nav class="w-64 h-full flex flex-col bg-surface/80 dark:bg-inverse-surface/80 backdrop-blur-md bg-surface-container-low/50 dark:bg-surface-container-highest/10 fixed left-0 top-0 z-40 border-r border-outline-variant/30 hidden md:flex">
+<div class="p-margin-md flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center text-primary font-bold">
+                F
+            </div>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface dark:text-inverse-on-surface">ForgeClip</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Power User</p>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto py-margin-sm">
+<!-- Active State: All Clips -->
+<a class="flex items-center gap-3 px-3 py-2 bg-primary text-on-primary rounded-lg mx-2 my-1 transition-colors group" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">content_copy</span>
+<span class="font-body-md text-body-md">All Clips</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/50 rounded-lg mx-2 my-1 transition-colors group" href="#">
+<span class="material-symbols-outlined">push_pin</span>
+<span class="font-body-md text-body-md">Pinned</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/50 rounded-lg mx-2 my-1 transition-colors group" href="#">
+<span class="material-symbols-outlined">code</span>
+<span class="font-body-md text-body-md">Code Snippets</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/50 rounded-lg mx-2 my-1 transition-colors group" href="#">
+<span class="material-symbols-outlined">link</span>
+<span class="font-body-md text-body-md">Links</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/50 rounded-lg mx-2 my-1 transition-colors group" href="#">
+<span class="material-symbols-outlined">image</span>
+<span class="font-body-md text-body-md">Images</span>
+</a>
+</div>
+<div class="p-margin-md border-t border-outline-variant/20">
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/50 rounded-lg mx-[-8px] transition-colors group" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-body-md text-body-md">Settings</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-variant/50 rounded-lg mx-[-8px] transition-colors group" href="#">
+<span class="material-symbols-outlined">help</span>
+<span class="font-body-md text-body-md">Help</span>
+</a>
+<button class="w-full mt-4 bg-surface-container hover:bg-surface-container-high text-primary font-headline-md text-body-md py-2 rounded-lg transition-colors border border-outline-variant/30 shadow-sm">
+                Upgrade Pro
+            </button>
+</div>
+</nav>
+<!-- Main Content Area -->
+<main class="flex-1 flex md:ml-64 h-full bg-background relative z-0">
+<!-- Left Panel: Search & List -->
+<div class="w-full lg:w-[400px] xl:w-[450px] flex flex-col border-r border-outline-variant/20 bg-surface/40 h-full relative z-10 glass-panel">
+<!-- Search Header (Sticky) -->
+<div class="p-margin-md border-b border-outline-variant/20 bg-surface/60 backdrop-blur-md sticky top-0 z-20">
+<div class="relative flex items-center bg-surface-container rounded-lg border border-outline-variant/30 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-all group">
+<span class="material-symbols-outlined text-on-surface-variant ml-3">search</span>
+<input class="w-full bg-transparent border-none font-body-md text-body-md text-on-surface py-2 px-2 focus:ring-0 placeholder:text-on-surface-variant" placeholder="Search clips..." type="text" value="tailwind"/>
+<button class="mr-2 p-1 rounded-full text-on-surface-variant hover:bg-surface-variant/50 hover:text-on-surface transition-colors">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<div class="flex justify-between items-center mt-3 px-1">
+<span class="font-body-sm text-body-sm text-on-surface-variant">4 results for "<span class="text-on-surface font-semibold">tailwind</span>"</span>
+<button class="flex items-center gap-1 text-on-surface-variant hover:text-primary transition-colors font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px]">filter_list</span>
+                        Filter
+                    </button>
+</div>
+</div>
+<!-- Scrollable List -->
+<div class="flex-1 overflow-y-auto p-margin-xs">
+<!-- List Item 1: Active/Selected State -->
+<div class="group relative rounded-xl p-item-padding-v px-item-padding-h bg-primary text-on-primary mb-2 cursor-pointer shadow-sm border border-transparent transition-all">
+<div class="flex justify-between items-start gap-3">
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2 mb-1">
+<span class="material-symbols-outlined text-[16px] opacity-80" style="font-variation-settings: 'FILL' 1;">code</span>
+<h3 class="font-headline-md text-body-md font-semibold truncate leading-tight">
+<span class="bg-on-primary/20 text-on-primary font-bold px-[2px] rounded">tailwind</span>.config.js
+                                </h3>
+</div>
+<p class="font-body-sm text-body-sm text-on-primary/80 truncate">
+                                module.exports = { content: ['./src/**/*.{html,js}'], theme: { extend: {} }, plugins: [] }
+                            </p>
+</div>
+<div class="flex flex-col items-end shrink-0 gap-2">
+<div class="flex items-center gap-1 opacity-100 transition-opacity">
+<button class="p-1 rounded-md hover:bg-on-primary/10 text-on-primary transition-colors" title="Copy">
+<span class="material-symbols-outlined text-[16px]">content_copy</span>
+</button>
+<button class="p-1 rounded-md hover:bg-on-primary/10 text-on-primary transition-colors" title="Pin">
+<span class="material-symbols-outlined text-[16px]">push_pin</span>
+</button>
+</div>
+<span class="inline-block bg-on-primary/10 text-on-primary font-label-caps text-label-caps px-2 py-0.5 rounded-sm">CODE</span>
+</div>
+</div>
+<div class="mt-2 flex justify-between items-center text-[11px] text-on-primary/70">
+<span>VS Code</span>
+<span>2 mins ago</span>
+</div>
+</div>
+<!-- List Item 2: Standard Result -->
+<div class="group relative rounded-xl p-item-padding-v px-item-padding-h bg-transparent hover:bg-surface-variant/50 text-on-surface mb-2 cursor-pointer border border-transparent hover:border-outline-variant/30 transition-all">
+<div class="flex justify-between items-start gap-3">
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2 mb-1">
+<span class="material-symbols-outlined text-[16px] text-secondary">palette</span>
+<h3 class="font-headline-md text-body-md font-semibold truncate leading-tight">
+<span class="highlight">Tailwind</span> Typography colors
+                                </h3>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                                text-primary-fixed-dim, text-on-surface-variant, text-outline...
+                            </p>
+</div>
+<div class="flex flex-col items-end shrink-0 gap-2">
+<div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+<button class="p-1 rounded-md hover:bg-surface-container-high text-on-surface-variant transition-colors" title="Copy">
+<span class="material-symbols-outlined text-[16px]">content_copy</span>
+</button>
+<button class="p-1 rounded-md hover:bg-surface-container-high text-on-surface-variant transition-colors" title="Pin">
+<span class="material-symbols-outlined text-[16px]">push_pin</span>
+</button>
+</div>
+<span class="inline-block bg-secondary/10 text-secondary font-label-caps text-label-caps px-2 py-0.5 rounded-sm">TEXT</span>
+</div>
+</div>
+<div class="mt-2 flex justify-between items-center text-[11px] text-on-surface-variant/70">
+<span>Figma</span>
+<span>1 hour ago</span>
+</div>
+</div>
+<!-- List Item 3: Standard Result (Link) -->
+<div class="group relative rounded-xl p-item-padding-v px-item-padding-h bg-transparent hover:bg-surface-variant/50 text-on-surface mb-2 cursor-pointer border border-transparent hover:border-outline-variant/30 transition-all">
+<div class="flex justify-between items-start gap-3">
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2 mb-1">
+<span class="material-symbols-outlined text-[16px] text-primary-container">link</span>
+<h3 class="font-headline-md text-body-md font-semibold truncate leading-tight">
+                                    Install <span class="highlight">Tailwind</span> CSS
+                                </h3>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate text-primary-container hover:underline">
+                                https://tailwindcss.com/docs/installation
+                            </p>
+</div>
+<div class="flex flex-col items-end shrink-0 gap-2">
+<div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+<button class="p-1 rounded-md hover:bg-surface-container-high text-on-surface-variant transition-colors" title="Copy">
+<span class="material-symbols-outlined text-[16px]">content_copy</span>
+</button>
+<button class="p-1 rounded-md hover:bg-surface-container-high text-on-surface-variant transition-colors" title="Pin">
+<span class="material-symbols-outlined text-[16px]">push_pin</span>
+</button>
+</div>
+<span class="inline-block bg-primary-container/10 text-primary-container font-label-caps text-label-caps px-2 py-0.5 rounded-sm">URL</span>
+</div>
+</div>
+<div class="mt-2 flex justify-between items-center text-[11px] text-on-surface-variant/70">
+<span>Chrome</span>
+<span>Yesterday</span>
+</div>
+</div>
+<!-- List Item 4: Standard Result with Pinned status -->
+<div class="group relative rounded-xl p-item-padding-v px-item-padding-h bg-transparent hover:bg-surface-variant/50 text-on-surface mb-2 cursor-pointer border border-transparent hover:border-outline-variant/30 transition-all">
+<div class="flex justify-between items-start gap-3">
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2 mb-1">
+<span class="material-symbols-outlined text-[16px] text-tertiary-container" style="font-variation-settings: 'FILL' 1;">push_pin</span>
+<h3 class="font-headline-md text-body-md font-semibold truncate leading-tight">
+<span class="highlight">Tailwind</span> Container Queries
+                                </h3>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                                npm install @tailwindcss/container-queries
+                            </p>
+</div>
+<div class="flex flex-col items-end shrink-0 gap-2">
+<div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+<button class="p-1 rounded-md hover:bg-surface-container-high text-on-surface-variant transition-colors" title="Copy">
+<span class="material-symbols-outlined text-[16px]">content_copy</span>
+</button>
+</div>
+<span class="inline-block bg-on-surface/10 text-on-surface font-label-caps text-label-caps px-2 py-0.5 rounded-sm">CMD</span>
+</div>
+</div>
+<div class="mt-2 flex justify-between items-center text-[11px] text-on-surface-variant/70">
+<span>iTerm2</span>
+<span>Oct 12</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Panel: Preview Area -->
+<div class="hidden lg:flex flex-1 flex-col h-full bg-surface-container-low relative">
+<!-- Header Section with Integrated Actions -->
+<div class="px-8 py-6 border-b border-outline-variant/10 bg-surface-container-low/80 backdrop-blur-sm sticky top-0 z-10 flex items-center justify-between">
+<div class="flex items-center gap-4">
+<div class="w-12 h-12 rounded-xl bg-surface-variant flex items-center justify-center text-on-surface-variant border border-outline-variant/20">
+<span class="material-symbols-outlined text-[24px]" style="font-variation-settings: 'FILL' 1;">code</span>
+</div>
+<div>
+<div class="flex items-center gap-3">
+<h2 class="font-headline-md text-headline-md font-bold text-on-surface">tailwind.config.js</h2>
+<span class="bg-primary/10 text-primary font-label-caps text-label-caps px-2 py-0.5 rounded-full border border-primary/20">JAVASCRIPT</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-1 mt-1">
+<span>VS Code</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant mx-1"></span>
+<span>2 mins ago</span>
+<span class="w-1 h-1 rounded-full bg-outline-variant mx-1"></span>
+<span>452 Bytes</span>
+</p>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-4 py-2 rounded-lg bg-surface border border-outline-variant/30 text-on-surface font-body-md text-body-md hover:bg-surface-variant transition-all flex items-center gap-2 shadow-sm">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+Edit
+</button>
+<button class="px-4 py-2 rounded-lg bg-primary text-on-primary font-body-md text-body-md hover:bg-primary-container transition-all flex items-center gap-2 shadow-sm">
+<span class="material-symbols-outlined text-[20px]">content_copy</span>
+Copy to Clipboard
+</button>
+</div>
+</div>
+<!-- Preview Content Container -->
+<div class="flex-1 overflow-y-auto px-8 py-8 flex flex-col items-center">
+<div class="w-full max-w-3xl space-y-6">
+<!-- Code Preview Block -->
+<div class="bg-[#1e1e1e] text-[#d4d4d4] font-code-snippet text-code-snippet overflow-hidden relative group rounded-2xl shadow-lg border border-[#333]">
+<div class="px-4 py-2 bg-white/5 border-b border-white/10 flex items-center justify-between">
+<span class="text-white/40 text-[11px] font-medium uppercase tracking-wider">Code Preview</span>
+<button class="p-1.5 bg-white/5 hover:bg-white/10 text-white/60 hover:text-white rounded-md transition-colors">
+<span class="material-symbols-outlined text-[16px]">content_copy</span>
+</button>
+</div>
+<div class="p-8 overflow-x-auto">
+<pre><code><span class="text-[#569cd6]">module</span>.<span class="text-[#9cdcfe]">exports</span> = {
+  <span class="text-[#9cdcfe]">darkMode</span>: <span class="text-[#ce9178]">'class'</span>,
+  <span class="text-[#9cdcfe]">content</span>: [
+    <span class="text-[#ce9178]">"./src/**/*.{html,js,ts,jsx,tsx}"</span>,
+    <span class="text-[#ce9178]">"./components/**/*.{html,js}"</span>
+  ],
+  <span class="text-[#9cdcfe]">theme</span>: {
+    <span class="text-[#9cdcfe]">extend</span>: {
+      <span class="text-[#9cdcfe]">colors</span>: {
+        <span class="text-[#9cdcfe]">primary</span>: <span class="text-[#ce9178]">'#0058bc'</span>,
+        <span class="text-[#9cdcfe]">surface</span>: <span class="text-[#ce9178]">'#f9f9fe'</span>,
+        <span class="text-[#6a9955]">/* highlight-start */</span>
+        <span class="text-[#9cdcfe]">tailwind</span>: <span class="text-[#ce9178]">'#38bdf8'</span>,
+        <span class="text-[#6a9955]">/* highlight-end */</span>
+      },
+      <span class="text-[#9cdcfe]">fontFamily</span>: {
+        <span class="text-[#9cdcfe]">sans</span>: [<span class="text-[#ce9178]">'Inter'</span>, <span class="text-[#ce9178]">'sans-serif'</span>],
+      }
+    },
+  },
+  <span class="text-[#9cdcfe]">plugins</span>: [
+    <span class="text-[#dcdcaa]">require</span>(<span class="text-[#ce9178]">'@tailwindcss/forms'</span>),
+    <span class="text-[#dcdcaa]">require</span>(<span class="text-[#ce9178]">'@tailwindcss/container-queries'</span>),
+  ],
+}</code></pre>
+</div>
+</div>
+<!-- Metadata / Extracted Info Panel -->
+<div class="grid grid-cols-2 gap-6">
+<div class="bg-surface rounded-2xl p-6 border border-outline-variant/20 shadow-sm">
+<h4 class="font-body-md text-body-md font-semibold text-on-surface mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">info</span> Details
+</h4>
+<div class="space-y-3">
+<div class="flex justify-between items-center text-sm pb-2 border-b border-outline-variant/10">
+<span class="text-on-surface-variant">Lines</span>
+<span class="text-on-surface font-semibold">21</span>
+</div>
+<div class="flex justify-between items-center text-sm">
+<span class="text-on-surface-variant">Format</span>
+<span class="text-on-surface font-semibold">UTF-8</span>
+</div>
+</div>
+</div>
+<div class="bg-surface rounded-2xl p-6 border border-outline-variant/20 shadow-sm">
+<h4 class="font-body-md text-body-md font-semibold text-on-surface mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">label</span> Auto-Tags
+</h4>
+<div class="flex flex-wrap gap-2">
+<span class="bg-surface-variant/50 text-on-surface-variant px-3 py-1.5 rounded-lg font-body-sm text-[12px] border border-outline-variant/10">config</span>
+<span class="bg-surface-variant/50 text-on-surface-variant px-3 py-1.5 rounded-lg font-body-sm text-[12px] border border-outline-variant/10">js</span>
+<span class="bg-primary text-on-primary px-3 py-1.5 rounded-lg font-body-sm text-[12px] font-medium shadow-sm">tailwind</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

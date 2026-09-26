@@ -1,0 +1,109 @@
+import Foundation
+
+public protocol ClipStore {
+    func allItems() throws -> [ClipItem]
+    func itemCount() throws -> Int
+    func searchItemCount(query: String) throws -> Int
+    func recentItems(limit: Int, offset: Int) throws -> [ClipItem]
+    func searchItems(query: String, limit: Int, offset: Int) throws -> [ClipItem]
+    func item(id: String) throws -> ClipItem?
+    func item(contentHash: String) throws -> ClipItem?
+    func save(_ item: ClipItem) throws
+    @discardableResult
+    func delete(id: String) throws -> Bool
+}
+
+public extension ClipStore {
+    func itemCount() throws -> Int {
+        try allItems().count
+    }
+
+    func searchItemCount(query: String) throws -> Int {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalizedQuery.isEmpty else {
+            return try itemCount()
+        }
+
+        return try allItems().filter { item in
+            itemMatches(item, normalizedQuery: normalizedQuery)
+        }.count
+    }
+
+    func recentItems(limit: Int, offset: Int = 0) throws -> [ClipItem] {
+        let safeLimit = max(0, limit)
+        guard safeLimit > 0 else {
+            return []
+        }
+
+        return Array(
+            historySorted(try allItems())
+                .dropFirst(max(0, offset))
+                .prefix(safeLimit)
+        )
+    }
+
+    func searchItems(query: String, limit: Int, offset: Int = 0) throws -> [ClipItem] {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalizedQuery.isEmpty else {
+            return try recentItems(limit: limit, offset: offset)
+        }
+
+        let matches = try allItems().filter { item in
+            itemMatches(item, normalizedQuery: normalizedQuery)
+        }
+
+        return Array(
+            historySorted(matches)
+                .dropFirst(max(0, offset))
+                .prefix(max(0, limit))
+        )
+    }
+
+    private func historySorted(_ items: [ClipItem]) -> [ClipItem] {
+        items.sorted { lhs, rhs in
+            if lhs.isPinned != rhs.isPinned {
+                return lhs.isPinned && !rhs.isPinned
+            }
+            if lhs.lastCopiedAt != rhs.lastCopiedAt {
+                return lhs.lastCopiedAt > rhs.lastCopiedAt
+            }
+            return lhs.createdAt > rhs.createdAt
+        }
+    }
+
+    private func itemMatches(_ item: ClipItem, normalizedQuery: String) -> Bool {
+        item.content.lowercased().contains(normalizedQuery)
+            || item.contentType.rawValue.lowercased().contains(normalizedQuery)
+            || (item.sourceAppName?.lowercased().contains(normalizedQuery) ?? false)
+            || (item.sourceBundleID?.lowercased().contains(normalizedQuery) ?? false)
+    }
+}
+
+public final class InMemoryClipStore: ClipStore {
+    private var itemsByID: [String: ClipItem]
+
+    public init(items: [ClipItem] = []) {
+        self.itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+    }
+
+    public func allItems() throws -> [ClipItem] {
+        Array(itemsByID.values)
+    }
+
+    public func item(id: String) throws -> ClipItem? {
+        itemsByID[id]
+    }
+
+    public func item(contentHash: String) throws -> ClipItem? {
+        itemsByID.values.first { $0.contentHash == contentHash }
+    }
+
+    public func save(_ item: ClipItem) throws {
+        itemsByID[item.id] = item
+    }
+
+    @discardableResult
+    public func delete(id: String) throws -> Bool {
+        itemsByID.removeValue(forKey: id) != nil
+    }
+}
