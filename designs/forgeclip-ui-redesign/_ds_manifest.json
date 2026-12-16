@@ -1,0 +1,605 @@
+{
+  "namespace": "ForgeclipUiRedesign_459af0",
+  "components": [
+    {
+      "name": "ForgeButton",
+      "sourcePath": "components/core/ForgeButton.jsx",
+      "props": [
+        {
+          "name": "children",
+          "type": "React.ReactNode"
+        },
+        {
+          "name": "variant",
+          "values": [
+            "primary",
+            "secondary",
+            "quiet",
+            "danger"
+          ]
+        },
+        {
+          "name": "disabled",
+          "type": "boolean"
+        },
+        {
+          "name": "onClick",
+          "type": "() => void"
+        },
+        {
+          "name": "type",
+          "values": [
+            "button",
+            "submit"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ForgeClipRow",
+      "sourcePath": "components/core/ForgeClipRow.jsx",
+      "props": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "preview",
+          "type": "string"
+        },
+        {
+          "name": "type",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "time",
+          "type": "string"
+        },
+        {
+          "name": "pinned",
+          "type": "boolean"
+        },
+        {
+          "name": "selected",
+          "type": "boolean"
+        },
+        {
+          "name": "onClick",
+          "type": "() => void"
+        }
+      ]
+    },
+    {
+      "name": "ForgeDialog",
+      "sourcePath": "components/core/ForgeDialog.jsx",
+      "props": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "confirmLabel",
+          "type": "string"
+        },
+        {
+          "name": "onConfirm",
+          "type": "() => void"
+        },
+        {
+          "name": "onCancel",
+          "type": "() => void"
+        },
+        {
+          "name": "danger",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "ForgeSearchField",
+      "sourcePath": "components/core/ForgeSearchField.jsx",
+      "props": [
+        {
+          "name": "value",
+          "type": "string"
+        },
+        {
+          "name": "onChange",
+          "type": "(value: string) => void"
+        },
+        {
+          "name": "placeholder",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "ForgeSettingRow",
+      "sourcePath": "components/core/ForgeSettingRow.jsx",
+      "props": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode"
+        }
+      ]
+    },
+    {
+      "name": "ForgeSidebarItem",
+      "sourcePath": "components/core/ForgeSidebarItem.jsx",
+      "props": [
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "count",
+          "type": "number"
+        },
+        {
+          "name": "selected",
+          "type": "boolean"
+        },
+        {
+          "name": "onClick",
+          "type": "() => void"
+        }
+      ]
+    },
+    {
+      "name": "ForgeStatus",
+      "sourcePath": "components/core/ForgeStatus.jsx",
+      "props": [
+        {
+          "name": "active",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "name": "ForgeToggle",
+      "sourcePath": "components/core/ForgeToggle.jsx",
+      "props": [
+        {
+          "name": "checked",
+          "type": "boolean"
+        },
+        {
+          "name": "onChange",
+          "type": "(next: boolean) => void"
+        },
+        {
+          "name": "label",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "ForgeTypeBadge",
+      "sourcePath": "components/core/ForgeTypeBadge.jsx",
+      "props": [
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "accent",
+          "type": "boolean"
+        }
+      ]
+    }
+  ],
+  "startingPoints": [],
+  "cards": [
+    {
+      "path": "guidelines/accent.card.html",
+      "group": "基础",
+      "viewport": "700x170",
+      "subtitle": "品牌色只用于焦点、选中和主操作",
+      "name": "Forge 橙"
+    },
+    {
+      "path": "guidelines/geometry.card.html",
+      "group": "基础",
+      "viewport": "700x160",
+      "subtitle": "4px 基准、紧凑行和收敛的窗口圆角",
+      "name": "间距与圆角"
+    },
+    {
+      "path": "guidelines/neutral.card.html",
+      "group": "基础",
+      "viewport": "700x170",
+      "subtitle": "窗口、侧栏与内容区域的层次",
+      "name": "原生中性色"
+    },
+    {
+      "path": "guidelines/states.card.html",
+      "group": "基础",
+      "viewport": "700x160",
+      "subtitle": "中性悬停、浅橙选中、独立语义色",
+      "name": "交互状态"
+    },
+    {
+      "path": "guidelines/type.card.html",
+      "group": "基础",
+      "viewport": "700x200",
+      "subtitle": "系统 UI 字体和等宽代码字体",
+      "name": "系统字体"
+    },
+    {
+      "path": "components/core/components.card.html",
+      "group": "组件",
+      "viewport": "700x620",
+      "subtitle": "历史、设置与确认操作",
+      "name": "核心组件"
+    },
+    {
+      "path": "index.html",
+      "group": "页面",
+      "viewport": "1040x820",
+      "subtitle": "Sonoma 风格交互原型",
+      "name": "历史面板与设置"
+    }
+  ],
+  "globalCssPaths": [
+    "tokens/colors.css",
+    "tokens/typography.css",
+    "tokens/geometry.css",
+    "components/components.css",
+    "styles.css"
+  ],
+  "tokens": [
+    {
+      "name": "--fc-accent",
+      "value": "#c45a26",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-accent-strong",
+      "value": "#a84418",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-accent-soft",
+      "value": "#f9ece5",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-accent-border",
+      "value": "#edc8b4",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-text",
+      "value": "#25262a",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-text-secondary",
+      "value": "#666b73",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-text-tertiary",
+      "value": "#8d929a",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-canvas",
+      "value": "#e9e9eb",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-window",
+      "value": "#f9f9fa",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-sidebar",
+      "value": "#f2f2f4",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-content",
+      "value": "#ffffff",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-control",
+      "value": "#f2f2f3",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-divider",
+      "value": "#d9dadd",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-hover",
+      "value": "#ececee",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-selected",
+      "value": "#f6e7de",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-success",
+      "value": "#25865b",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-danger",
+      "value": "#be4545",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-warning",
+      "value": "#a76a1d",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-code-bg",
+      "value": "#f5f5f6",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-shadow",
+      "value": "0 16px 44px #1f202329, 0 2px 5px #1f20231a",
+      "kind": "shadow",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-accent",
+      "value": "#f39a68",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-accent-strong",
+      "value": "#d97844",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-accent-soft",
+      "value": "#493428",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-accent-border",
+      "value": "#73503b",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-text",
+      "value": "#f0f0f2",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-text-secondary",
+      "value": "#b4b6bd",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-text-tertiary",
+      "value": "#868a94",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-canvas",
+      "value": "#1d1e21",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-window",
+      "value": "#2c2d31",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-sidebar",
+      "value": "#292a2e",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-content",
+      "value": "#333438",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-control",
+      "value": "#3a3b40",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-divider",
+      "value": "#4a4b50",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-hover",
+      "value": "#3d3e43",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-selected",
+      "value": "#513729",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-success",
+      "value": "#65c997",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-danger",
+      "value": "#ef8c87",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-warning",
+      "value": "#e8b56b",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-code-bg",
+      "value": "#26272b",
+      "kind": "color",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-shadow",
+      "value": "0 18px 54px #0007, 0 2px 8px #0004",
+      "kind": "shadow",
+      "definedIn": "tokens/colors.css"
+    },
+    {
+      "name": "--fc-font-ui",
+      "value": "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"PingFang SC\", sans-serif",
+      "kind": "font",
+      "definedIn": "tokens/typography.css",
+      "annotation": "font"
+    },
+    {
+      "name": "--fc-font-mono",
+      "value": "ui-monospace, \"SFMono-Regular\", Menlo, monospace",
+      "kind": "font",
+      "definedIn": "tokens/typography.css",
+      "annotation": "font"
+    },
+    {
+      "name": "--fc-font-size-caption",
+      "value": "11px",
+      "kind": "spacing",
+      "definedIn": "tokens/typography.css"
+    },
+    {
+      "name": "--fc-font-size-body",
+      "value": "13px",
+      "kind": "spacing",
+      "definedIn": "tokens/typography.css"
+    },
+    {
+      "name": "--fc-font-size-title",
+      "value": "17px",
+      "kind": "spacing",
+      "definedIn": "tokens/typography.css"
+    },
+    {
+      "name": "--fc-line-height",
+      "value": "1.42",
+      "kind": "other",
+      "definedIn": "tokens/typography.css",
+      "annotation": "other"
+    },
+    {
+      "name": "--fc-space-1",
+      "value": "4px",
+      "kind": "spacing",
+      "definedIn": "tokens/geometry.css"
+    },
+    {
+      "name": "--fc-space-2",
+      "value": "8px",
+      "kind": "spacing",
+      "definedIn": "tokens/geometry.css"
+    },
+    {
+      "name": "--fc-space-3",
+      "value": "12px",
+      "kind": "spacing",
+      "definedIn": "tokens/geometry.css"
+    },
+    {
+      "name": "--fc-space-4",
+      "value": "16px",
+      "kind": "spacing",
+      "definedIn": "tokens/geometry.css"
+    },
+    {
+      "name": "--fc-space-5",
+      "value": "20px",
+      "kind": "spacing",
+      "definedIn": "tokens/geometry.css"
+    },
+    {
+      "name": "--fc-radius-control",
+      "value": "6px",
+      "kind": "spacing",
+      "definedIn": "tokens/geometry.css"
+    },
+    {
+      "name": "--fc-radius-row",
+      "value": "7px",
+      "kind": "spacing",
+      "definedIn": "tokens/geometry.css"
+    },
+    {
+      "name": "--fc-radius-window",
+      "value": "11px",
+      "kind": "spacing",
+      "definedIn": "tokens/geometry.css"
+    },
+    {
+      "name": "--fc-focus-ring",
+      "value": "0 0 0 3px #c45a2640",
+      "kind": "shadow",
+      "definedIn": "tokens/geometry.css"
+    }
+  ],
+  "themes": [],
+  "fonts": [],
+  "brandFonts": [],
+  "source": "spa"
+}

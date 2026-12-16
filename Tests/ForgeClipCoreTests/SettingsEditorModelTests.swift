@@ -37,10 +37,25 @@ struct SettingsEditorModelTests {
         model.maxHistoryCountText = "0"
 
         #expect(!model.save())
-        #expect(model.lastErrorMessage == "Max history count must be a positive integer")
+        #expect(model.lastErrorMessage == "最多保留记录必须是正整数")
 
         let reopened = try SettingsService(store: JSONSettingsStore(path: path))
         #expect(reopened.settings.maxHistoryCount == ForgeClipSettings.defaultMaxHistoryCount)
+    }
+
+    @Test func switchesApplyWhileNumericFieldIsBeingEdited() throws {
+        let path = try temporarySettingsPath()
+        let service = try SettingsService(store: JSONSettingsStore(path: path))
+        let model = SettingsEditorModel(settingsService: service)
+
+        model.maxHistoryCountText = ""
+        model.enableSensitiveDetection = false
+        #expect(model.saveImmediateChanges())
+
+        let reopened = try SettingsService(store: JSONSettingsStore(path: path))
+        #expect(!reopened.settings.enableSensitiveDetection)
+        #expect(reopened.settings.maxHistoryCount == ForgeClipSettings.defaultMaxHistoryCount)
+        #expect(model.maxHistoryCountText.isEmpty)
     }
 
     @Test func excludedBundleIDEditingNormalizesDeduplicatesRemovesAndPersists() throws {

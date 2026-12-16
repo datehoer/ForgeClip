@@ -33,6 +33,29 @@ public final class SQLiteClipStore: ClipStore {
         }
     }
 
+    public func unpinnedItemCount() throws -> Int {
+        try dbQueue.read { db in
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM clips WHERE is_pinned = 0") ?? 0
+        }
+    }
+
+    public func oldestUnpinnedItems(limit: Int) throws -> [ClipItem] {
+        guard limit > 0 else { return [] }
+        return try dbQueue.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                SELECT * FROM clips
+                WHERE is_pinned = 0
+                ORDER BY last_copied_at ASC, created_at ASC
+                LIMIT ?
+                """,
+                arguments: [limit]
+            )
+            return try rows.map(decodeItem)
+        }
+    }
+
     public func searchItemCount(query: String) throws -> Int {
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalizedQuery.isEmpty else {

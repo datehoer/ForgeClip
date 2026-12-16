@@ -15,36 +15,76 @@ final class ForgeClipAppModel: ObservableObject {
 
     private let pollInterval: TimeInterval = 1.0
     private var historyPanelController: HistoryPanelController?
-    private var hotkeyTask: Task<Void, Never>?
+    private let settingsWindowController = SettingsWindowController()
+    private(set) var capture: CaptureCoordinator?
+    private var hotkeyTasks = [Task<Void,Never>]()
 
-    init() {
-        startAtLaunch()
+    var dismissMenu: (() -> Void)?
+    var monitoringDidChange: (() -> Void)?
+
+    func runCaptureAction(_ action: CaptureCommand) {
+        guard let capture else { return }
+        dismissMenu?()
+        if historyPanelModel?.isPresented == true { historyPanelController?.hide() }
+        switch action {
+        case .region: capture.start(.area)
+        case .window: capture.start(.window)
+        case .display: capture.start(.full)
+        case .previous: capture.start(.previous)
+        case .pasteImage: capture.pinClipboard()
+        case .visibility: capture.output.pins.toggle()
+        case .close: capture.output.pins.closeAll()
+        }
+    }
+
+    func pinHistory(_ item: HistoryMenuItem) {
+        dismissMenu?()
+        capture?.pinHistory(item)
+    }
+
+    init(environment: [String: String] = ProcessInfo.processInfo.environment,
+         startBackgroundServices: Bool = true) {
+        startAtLaunch(environment: environment, startBackgroundServices: startBackgroundServices)
     }
 
     func startMonitoring() {
         runner?.start(interval: pollInterval)
+        monitoringDidChange?()
     }
 
     func stopMonitoring() {
         runner?.stop()
+        monitoringDidChange?()
     }
 
     func quit() {
         NSApplication.shared.terminate(nil)
     }
 
-    func toggleHistoryPanel() {
-        guard let historyPanelController else {
-            startupError = "History panel unavailable"
+    func showSettings() {
+        guard let settingsEditorModel else {
+            startupError = "设置暂不可用"
             return
         }
 
+        dismissMenu?()
+        settingsWindowController.show(model: settingsEditorModel, databasePath: databasePath)
+    }
+
+    func toggleHistoryPanel() {
+        guard let historyPanelController else {
+            startupError = "历史面板暂不可用"
+            return
+        }
+
+        dismissMenu?()
+        capture?.cancel()
         historyPanelController.toggle()
     }
 
-    private func startAtLaunch() {
+    private func startAtLaunch(environment: [String: String], startBackgroundServices: Bool) {
         do {
-            let resolvedPath = try ForgeClipAppBootstrap.databasePath()
+            let resolvedPath = try ForgeClipAppBootstrap.databasePath(environment: environment)
             let services = try ForgeClipAppBootstrap.makeAppServices(databasePath: resolvedPath)
             databasePath = resolvedPath
             runner = services.pollingRunner
@@ -54,26 +94,40 @@ final class ForgeClipAppModel: ObservableObject {
                 services.historyMenuModel.refresh()
             }
             historyPanelModel = panelModel
+            capture = CaptureCoordinator(path:resolvedPath,services:services)
+            capture?.output.changed = { [weak panelModel, weak history = services.historyMenuModel] in
+                if panelModel?.isPresented == true { history?.refresh() }
+            }
             historyPanelController = HistoryPanelController(
                 history: services.historyMenuModel,
                 panelModel: panelModel,
                 runner: services.pollingRunner,
-                databasePath: resolvedPath
+                databasePath: resolvedPath,
+                openSettingsAction: { [weak self] in self?.showSettings() },
+                pinImageAction: { [weak self] item in self?.capture?.pinHistory(item) }
             )
-            startHotkeyListener()
-            services.historyMenuModel.refresh()
-            services.pollingRunner.start(interval: pollInterval)
+            if startBackgroundServices {
+                startHotkeyListener()
+                startMonitoring()
+            }
         } catch {
-            startupError = "Unable to start monitoring: \(String(describing: type(of: error)))"
+            startupError = "无法启动监听：\(String(describing: type(of: error)))"
         }
     }
 
     private func startHotkeyListener() {
-        hotkeyTask?.cancel()
-        hotkeyTask = Task { [weak self] in
+        hotkeyTasks.forEach { $0.cancel() }
+        hotkeyTasks = CaptureCommand.allCases.map { command in
+            Task { [weak self] in
+                for await event in KeyboardShortcuts.events(for: command.name) where event == .keyUp {
+                    self?.runCaptureAction(command)
+                }
+            }
+        }
+        hotkeyTasks.append(Task { [weak self] in
             for await event in KeyboardShortcuts.events(for: .showHistoryPanel) where event == .keyUp {
                 self?.toggleHistoryPanel()
             }
-        }
+        })
     }
 }

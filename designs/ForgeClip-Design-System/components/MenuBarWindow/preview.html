@@ -1,0 +1,17 @@
+<!-- @dsCard group="Pages" height=560 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>body{padding:16px;}</style></head>
+<body>
+<div id="root" class="fc-root"></div>
+<script>
+var F = window.ForgeClip, h = React.createElement;
+function Both(el){ return h('div',{className:'fc-stack',style:{gap:'12px'}}, el('zh'), h(F.Locale,{lang:'en'}, el('en'))); }
+function Switch(render){ function D(){ var s=React.useState('zh'); return h('div',{className:'fc-stack',style:{gap:'12px',alignItems:'flex-start'}}, h(F.SegmentedControl,{value:s[0],onChange:s[1],label:'Language',options:[{value:'zh',label:'简体中文'},{value:'en',label:'English'}]}), h(F.Locale,{lang:s[0]}, render(s[0]))); } return h(D); }
+var TR={'刚刚':'Just now','2 分钟前':'2 min ago','8 分钟前':'8 min ago','15 分钟前':'15 min ago','20 分钟前':'20 min ago','32 分钟前':'32 min ago','1 小时前':'1 hr ago','昨天':'Yesterday','截屏':'Screenshot','备忘录':'Notes','控制台':'Console','截屏 1440 × 900':'Screenshot 1440 × 900'};
+function loc(list,l){ return l=='zh'?list:list.map(function(c){ var o=Object.assign({},c); ['time','source','preview'].forEach(function(k){ if(TR[o[k]]) o[k]=TR[o[k]]; }); return o; }); }
+var clips=[{"kind": "shell", "preview": "forgeclip search --json \"deploy token\"", "source": "Terminal", "time": "刚刚", "copies": 3, "pinned": true}, {"kind": "url", "preview": "https://developer.apple.com/documentation/appkit/nspasteboard", "source": "Safari", "time": "2 分钟前", "copies": 1}, {"kind": "code", "preview": "let hash = SHA256.hash(data: payload)", "source": "Xcode", "time": "8 分钟前", "copies": 2}, {"kind": "image", "preview": "截屏 1440 × 900", "source": "截屏", "time": "15 分钟前", "copies": 1, "thumbnail": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNDAiIGhlaWdodD0iMTUwIiB2aWV3Qm94PSIwIDAgMjQwIDE1MCI+PHJlY3Qgd2lkdGg9IjI0MCIgaGVpZ2h0PSIxNTAiIGZpbGw9IiMyYjJiMmIiLz48cmVjdCB4PSIxMiIgeT0iMTIiIHdpZHRoPSIyMTYiIGhlaWdodD0iMTgiIHJ4PSI0IiBmaWxsPSIjM2EzYTNkIi8+PGNpcmNsZSBjeD0iMjIiIGN5PSIyMSIgcj0iMyIgZmlsbD0iI2ZmNWY1NyIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMjEiIHI9IjMiIGZpbGw9IiNmZWJjMmUiLz48Y2lyY2xlIGN4PSI0MiIgY3k9IjIxIiByPSIzIiBmaWxsPSIjMjhjODQwIi8+PHJlY3QgeD0iMTIiIHk9IjQwIiB3aWR0aD0iNjAiIGhlaWdodD0iOTgiIHJ4PSI0IiBmaWxsPSIjMjUyNTI4Ii8+PHJlY3QgeD0iODAiIHk9IjQwIiB3aWR0aD0iMTQ4IiBoZWlnaHQ9IjEyIiByeD0iMyIgZmlsbD0iIzU5ZGNjZSIvPjxyZWN0IHg9IjgwIiB5PSI1OCIgd2lkdGg9IjEyMCIgaGVpZ2h0PSI4IiByeD0iMyIgZmlsbD0iIzVlNWU2MyIvPjxyZWN0IHg9IjgwIiB5PSI3MiIgd2lkdGg9IjEzNiIgaGVpZ2h0PSI4IiByeD0iMyIgZmlsbD0iIzVlNWU2MyIvPjxyZWN0IHg9IjgwIiB5PSI4NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9IjgiIHJ4PSIzIiBmaWxsPSIjNWU1ZTYzIi8+PHJlY3QgeD0iODAiIHk9IjEwOCIgd2lkdGg9IjE0OCIgaGVpZ2h0PSIzMCIgcng9IjQiIGZpbGw9IiMzMjMyMzQiLz48L3N2Zz4="}];
+ReactDOM.createRoot(document.getElementById('root')).render(Switch(function(l){ return h(F.MenuBarWindow,{key:l,clips:loc(clips,l),state:'listening',polled:3612,recorded:128,skipped:3}); }));
+</script>
+</body>
+</html>

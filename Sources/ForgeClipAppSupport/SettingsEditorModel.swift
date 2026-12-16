@@ -57,6 +57,29 @@ public final class SettingsEditorModel: ObservableObject {
         lastSavedMessage = nil
     }
 
+    /// Applies switches and exclusions without committing a numeric field still being edited.
+    @discardableResult
+    public func saveImmediateChanges() -> Bool {
+        do {
+            try settingsService.update { settings in
+                settings.launchAtLogin = launchAtLogin
+                settings.recordSensitiveContent = recordSensitiveContent
+                settings.enableSensitiveDetection = enableSensitiveDetection
+                settings.defaultHotkey = defaultHotkey
+                settings.pasteAfterSelection = pasteAfterSelection
+                settings.showSourceApp = showSourceApp
+                settings.excludedBundleIDs = excludedBundleIDs
+            }
+            lastErrorMessage = nil
+            lastSavedMessage = "更改已生效"
+            return true
+        } catch {
+            lastErrorMessage = "无法保存设置：\(String(describing: type(of: error)))"
+            lastSavedMessage = nil
+            return false
+        }
+    }
+
     public func reload() {
         apply(settingsService.settings)
         newExcludedBundleID = ""
@@ -67,13 +90,13 @@ public final class SettingsEditorModel: ObservableObject {
     @discardableResult
     public func save() -> Bool {
         guard let maxHistoryCount = positiveInteger(maxHistoryCountText) else {
-            lastErrorMessage = "Max history count must be a positive integer"
+            lastErrorMessage = "最多保留记录必须是正整数"
             lastSavedMessage = nil
             return false
         }
 
         guard let maxContentLength = positiveInteger(maxContentLengthText) else {
-            lastErrorMessage = "Max content length must be a positive integer"
+            lastErrorMessage = "单条文本长度上限必须是正整数"
             lastSavedMessage = nil
             return false
         }
@@ -92,10 +115,10 @@ public final class SettingsEditorModel: ObservableObject {
             }
             apply(settingsService.settings)
             lastErrorMessage = nil
-            lastSavedMessage = "Settings saved"
+            lastSavedMessage = "更改已生效"
             return true
         } catch {
-            lastErrorMessage = "Unable to save settings: \(String(describing: type(of: error)))"
+            lastErrorMessage = "无法保存设置：\(String(describing: type(of: error)))"
             lastSavedMessage = nil
             return false
         }

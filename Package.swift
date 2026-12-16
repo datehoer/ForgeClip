@@ -30,6 +30,7 @@ let package = Package(
             ]
         ),
         .executableTarget(name: "forgeclip", dependencies: ["ForgeClipCore"]),
+        .testTarget(name: "ForgeClipCaptureTests", dependencies: ["ForgeClipApp", "ForgeClipCore", "ForgeClipAppSupport"]),
         .testTarget(
             name: "ForgeClipCoreTests",
             dependencies: ["ForgeClipCore", "ForgeClipAppSupport"]

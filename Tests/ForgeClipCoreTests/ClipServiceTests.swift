@@ -132,6 +132,24 @@ struct ClipServiceTests {
         #expect(clips.first?.isPinned == true)
     }
 
+    @Test func changedSettingsAffectNextRecordedClip() throws {
+        var currentSettings = ForgeClipSettings.defaults
+        let service = ClipService(
+            store: InMemoryClipStore(),
+            processor: ClipProcessor(),
+            settingsProvider: { currentSettings }
+        )
+        _ = try service.record(content: "first note", now: Date(timeIntervalSince1970: 100))
+
+        currentSettings.maxContentLength = 4
+        #expect(try service.record(content: "long note").acceptedItem == nil)
+        currentSettings.maxContentLength = 100
+        currentSettings.maxHistoryCount = 1
+        _ = try service.record(content: "new note", now: Date(timeIntervalSince1970: 200))
+
+        #expect(try service.recent(limit: 10).map(\.content) == ["new note"])
+    }
+
     @Test func deleteRemovesClipByID() throws {
         let service = ClipService(store: InMemoryClipStore(), processor: ClipProcessor())
         let item = try service.record(content: "delete target", now: Date(timeIntervalSince1970: 100)).acceptedItem!

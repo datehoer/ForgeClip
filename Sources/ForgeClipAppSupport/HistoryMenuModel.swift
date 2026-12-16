@@ -20,7 +20,7 @@ public struct HistoryMenuItem: Equatable, Identifiable {
         content = clip.content
         preview = Self.preview(for: clip.content, limit: previewLimit)
         contentTypeLabel = clip.contentType.rawValue
-        sourceLabel = clip.sourceAppName ?? clip.sourceBundleID ?? "Unknown App"
+        sourceLabel = clip.sourceAppName ?? clip.sourceBundleID ?? "未知应用"
         lastCopiedAt = clip.lastCopiedAt
         lastPastedAt = clip.lastPastedAt
         copyCount = clip.copyCount
@@ -139,7 +139,7 @@ public final class HistoryMenuModel: ObservableObject {
             refresh()
             return result
         } catch {
-            lastErrorMessage = "Unable to paste clip: \(String(describing: type(of: error)))"
+            lastErrorMessage = "无法粘贴记录：\(String(describing: type(of: error)))"
             return nil
         }
     }
@@ -172,7 +172,7 @@ public final class HistoryMenuModel: ObservableObject {
             }
             return updated
         } catch {
-            lastErrorMessage = "Unable to update pin: \(String(describing: type(of: error)))"
+            lastErrorMessage = "无法更新置顶状态：\(String(describing: type(of: error)))"
             return nil
         }
     }
@@ -189,6 +189,21 @@ public final class HistoryMenuModel: ObservableObject {
     }
 
     @discardableResult
+    public func delete(id: String) -> Bool {
+        do {
+            let deleted = try clipService.delete(id: id)
+            if deleted {
+                refresh()
+            }
+            lastErrorMessage = nil
+            return deleted
+        } catch {
+            lastErrorMessage = "无法删除记录：\(String(describing: type(of: error)))"
+            return false
+        }
+    }
+
+    @discardableResult
     public func clearAllHistory() -> Int? {
         do {
             let deletedCount = try clipService.clear(includePinned: true)
@@ -196,7 +211,7 @@ public final class HistoryMenuModel: ObservableObject {
             lastErrorMessage = nil
             return deletedCount
         } catch {
-            lastErrorMessage = "Unable to clear history: \(String(describing: type(of: error)))"
+            lastErrorMessage = "无法清空历史记录：\(String(describing: type(of: error)))"
             return nil
         }
     }
@@ -246,7 +261,7 @@ public final class HistoryMenuModel: ObservableObject {
                 canLoadMore = false
                 totalItemCount = 0
             }
-            lastErrorMessage = "Unable to load history: \(String(describing: type(of: error)))"
+            lastErrorMessage = "无法加载历史记录：\(String(describing: type(of: error)))"
         }
     }
 

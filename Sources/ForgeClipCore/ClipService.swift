@@ -10,19 +10,22 @@ public final class ClipService {
     private let imageStore: ClipImageStoring?
     private let maxHistoryCount: Int
     private let maxImageByteCount: Int
+    private let settingsProvider: (() -> ForgeClipSettings)?
 
     public init(
         store: ClipStore,
         processor: ClipProcessor,
         imageStore: ClipImageStoring? = nil,
         maxHistoryCount: Int = ForgeClipSettings.defaultMaxHistoryCount,
-        maxImageByteCount: Int = 20_000_000
+        maxImageByteCount: Int = 20_000_000,
+        settingsProvider: (() -> ForgeClipSettings)? = nil
     ) {
         self.store = store
         self.processor = processor
         self.imageStore = imageStore
         self.maxHistoryCount = max(0, maxHistoryCount)
         self.maxImageByteCount = max(0, maxImageByteCount)
+        self.settingsProvider = settingsProvider
     }
 
     @discardableResult
@@ -32,7 +35,11 @@ public final class ClipService {
         sourceBundleID: String? = nil,
         now: Date = Date()
     ) throws -> ClipProcessingResult {
-        let result = processor.process(
+        let settings = settingsProvider?()
+        let currentProcessor = settings.map {
+            ClipProcessor(maxContentLength: $0.maxContentLength, skipSensitiveContent: $0.shouldSkipSensitiveContent)
+        } ?? processor
+        let result = currentProcessor.process(
             content: content,
             sourceAppName: sourceAppName,
             sourceBundleID: sourceBundleID,
@@ -50,12 +57,12 @@ public final class ClipService {
             existing.sourceAppName = sourceAppName ?? existing.sourceAppName
             existing.sourceBundleID = sourceBundleID ?? existing.sourceBundleID
             try store.save(existing)
-            try cleanup(maxHistoryCount: maxHistoryCount)
+            try cleanup(maxHistoryCount: settings?.maxHistoryCount ?? maxHistoryCount)
             return .accepted(existing)
         }
 
         try store.save(newItem)
-        try cleanup(maxHistoryCount: maxHistoryCount)
+        try cleanup(maxHistoryCount: settings?.maxHistoryCount ?? maxHistoryCount)
         return .accepted(newItem)
     }
 
@@ -82,7 +89,7 @@ public final class ClipService {
             existing.sourceAppName = sourceAppName ?? existing.sourceAppName
             existing.sourceBundleID = sourceBundleID ?? existing.sourceBundleID
             try store.save(existing)
-            try cleanup(maxHistoryCount: maxHistoryCount)
+            try cleanup(maxHistoryCount: settingsProvider?().maxHistoryCount ?? maxHistoryCount)
             return .accepted(existing)
         }
 
@@ -118,7 +125,7 @@ public final class ClipService {
         )
 
         try store.save(item)
-        try cleanup(maxHistoryCount: maxHistoryCount)
+        try cleanup(maxHistoryCount: settingsProvider?().maxHistoryCount ?? maxHistoryCount)
         return .accepted(item)
     }
 
@@ -207,10 +214,10 @@ public final class ClipService {
 
     @discardableResult
     public func cleanup(maxHistoryCount: Int? = nil) throws -> Int {
-        let limit = max(0, maxHistoryCount ?? self.maxHistoryCount)
-        let unpinned = sorted(try store.allItems().filter { !$0.isPinned })
-        let overflow = unpinned.dropFirst(limit)
-        return try delete(Array(overflow))
+        let limit = max(0, maxHistoryCount ?? settingsProvider?().maxHistoryCount ?? self.maxHistoryCount)
+        let overflowCount = max(0, try store.unpinnedItemCount() - limit)
+        guard overflowCount > 0 else { return 0 }
+        return try delete(store.oldestUnpinnedItems(limit: overflowCount))
     }
 
     private func delete(_ items: [ClipItem]) throws -> Int {
@@ -244,15 +251,4 @@ public final class ClipService {
         try imageStore.deleteImage(relativePath: metadata.relativePath)
     }
 
-    private func sorted(_ items: [ClipItem]) -> [ClipItem] {
-        items.sorted { lhs, rhs in
-            if lhs.isPinned != rhs.isPinned {
-                return lhs.isPinned && !rhs.isPinned
-            }
-            if lhs.lastCopiedAt != rhs.lastCopiedAt {
-                return lhs.lastCopiedAt > rhs.lastCopiedAt
-            }
-            return lhs.createdAt > rhs.createdAt
-        }
-    }
 }

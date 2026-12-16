@@ -1,0 +1,121 @@
+import AppKit
+import Testing
+
+@testable import ForgeClipApp
+
+@MainActor
+struct LiveRegionTests {
+    @Test func exactRetinaRegion() throws {
+        let rect = CGRect(x: 139.5, y: 91, width: 320.5, height: 170)
+        let config = CaptureCoordinator.regionConfiguration(rect, displayHeight: 982, scale: 2)
+        #expect(config.sourceRect == CGRect(x: 139.5, y: 721, width: 320.5, height: 170))
+        #expect(config.width == 641 && config.height == 340 && !config.showsCursor)
+        let image = try sample(641, 340).image
+        let frame = CaptureFrame(image: image, size: rect.size, origin: rect.origin)
+        #expect(frame.crop(rect) === image)
+        let sub = try #require(frame.crop(CGRect(x: 150, y: 110, width: 10, height: 15)))
+        #expect(sub.width == 20 && sub.height == 30)
+        let mark = CaptureMark(tool: .redact, start: CGPoint(x: 150, y: 201), end: CGPoint(x: 175, y: 214))
+        let marked = try #require(frame.render(rect, marks: [mark]))
+        let c = try #require(CaptureFrame.bitmap(1, 1))
+        c.draw(marked, in: CGRect(x: -31, y: -235, width: marked.width, height: marked.height))
+        #expect(try #require(c.data).load(as: UInt8.self) < 40)
+    }
+
+    @Test func liveUntilRelease() throws {
+        _ = NSApplication.shared
+        let rect = CGRect(x: 0, y: 0, width: 993.5, height: 458)
+        let p = CapturePanel(
+            contentRect: rect, styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
+        defer { p.orderOut(nil) }
+        p.isOpaque = false
+        p.backgroundColor = NSColor.black.withAlphaComponent(0.01)
+        let editor = CaptureEditor(
+            liveSize: rect.size, scale: 2, selected: nil,
+            previous: nil, windows: [(rect, 42)])
+        editor.install(in: p, imageRect: rect)
+        var requests = [CGRect]()
+        var outputs = [CGRect]()
+        var chosen: CGWindowID?
+        editor.choseWindow = { chosen = $0 }
+        editor.frameRequested = { requests.append($0) }
+        editor.completed = { r, _, _ in outputs.append(r) }
+        func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) throws {
+            let e = try #require(
+                NSEvent.mouseEvent(
+                    with: type, location: CGPoint(x: x, y: y), modifierFlags: [],
+                    timestamp: 0, windowNumber: p.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                    pressure: 0))
+            switch type {
+            case .leftMouseDown: editor.mouseDown(with: e)
+            case .leftMouseDragged: editor.mouseDragged(with: e)
+            default: editor.mouseUp(with: e)
+            }
+        }
+        editor.requestSelectionIfNeeded()
+        try mouse(.leftMouseDown, 132, 95)
+        try mouse(.leftMouseDragged, 630, 345)
+        #expect(requests.isEmpty && editor.snapshot == nil)
+        try mouse(.leftMouseUp, 905, 260)
+        let first = CGRect(x: 132, y: 95, width: 773, height: 165)
+        #expect(requests == [first])
+        // Resize from the upper edge before the first result arrives.
+        try mouse(.leftMouseDown, 518.5, 260)
+        try mouse(.leftMouseDragged, 550, 308)
+        #expect(requests.count == 1)
+        try mouse(.leftMouseUp, 550, 308)
+        let second = CGRect(x: 132, y: 95, width: 773, height: 213)
+        #expect(requests == [first, second])
+        let enter = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: p.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+                isARepeat: false, keyCode: 36))
+        editor.keyDown(with: enter)
+        editor.receive(CaptureFrame(image: try sample(1546, 330).image, size: first.size, origin: first.origin))
+        #expect(editor.snapshot == nil && outputs.isEmpty)
+        var frame = CaptureFrame(image: try sample(1546, 426).image, size: second.size, origin: second.origin)
+        if let path = ProcessInfo.processInfo.environment["FORGECLIP_PREVIEW_DOCUMENT"] {
+            // Optional local developer fixture. No screen or pasteboard read.
+            let document = try #require(CaptureCodec.load(URL(fileURLWithPath: path)))
+            let source = CaptureFrame(image: document, size: rect.size)
+            frame = CaptureFrame(image: try #require(source.crop(second)), size: second.size, origin: second.origin)
+            let background = CALayer()
+            background.frame = rect
+            background.contents = document
+            p.contentView?.layer?.insertSublayer(background, at: 0)
+        }
+        editor.receive(frame)
+        #expect(outputs == [second] && requests.count == 2)
+        let bar = try #require(editor.subviews.compactMap { $0 as? NSStackView }.first)
+        #expect(!bar.isHidden && !bar.frame.intersects(second) && rect.contains(bar.frame))
+        if ProcessInfo.processInfo.environment["FORGECLIP_PREVIEW_DOCUMENT"] != nil {
+            let root = try #require(p.contentView)
+            root.layoutSubtreeIfNeeded()
+            p.displayIfNeeded()
+            root.display()
+            let context = try #require(CaptureFrame.bitmap(1987, 916))
+            context.scaleBy(x: 2, y: 2)
+            root.layer?.render(in: context)
+            let cg = try #require(context.makeImage())
+            try #require(CaptureCodec.encode(cg)).write(to: URL(fileURLWithPath: ".local/live-editor.png"))
+        }
+        let compactWidth = bar.frame.width
+        let tools = bar.arrangedSubviews.compactMap { $0 as? CaptureButton }
+        #expect(compactWidth < 500)
+        let arrow = try #require(tools.first { $0.toolTip?.contains("箭头") == true })
+        arrow.performClick(nil)
+        #expect(bar.frame.width > compactWidth && arrow.selectedTool)
+        try mouse(.leftMouseDown, 230, 220)
+        try mouse(.leftMouseUp, 450, 200)
+        #expect(requests.count == 2)
+        #expect(bar.frame.width > compactWidth + 100)
+        let copy = try #require(bar.arrangedSubviews.compactMap { $0 as? CaptureButton }.first { $0.primary })
+        copy.performClick(nil)
+        #expect(outputs == [second, second])
+        try mouse(.leftMouseDown, 88, 384)
+        try mouse(.leftMouseUp, 88, 384)
+        #expect(chosen == 42 && requests.count == 2)
+    }
+}

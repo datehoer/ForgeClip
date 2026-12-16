@@ -1,0 +1,11 @@
+:root {
+  --fc-space-1: 4px;
+  --fc-space-2: 8px;
+  --fc-space-3: 12px;
+  --fc-space-4: 16px;
+  --fc-space-5: 20px;
+  --fc-radius-control: 6px;
+  --fc-radius-row: 7px;
+  --fc-radius-window: 11px;
+  --fc-focus-ring: 0 0 0 3px #c45a2640;
+}

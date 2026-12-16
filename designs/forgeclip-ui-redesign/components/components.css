@@ -1,0 +1,40 @@
+.fc-button{height:30px;padding:0 11px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--fc-divider);border-radius:var(--fc-radius-control);background:var(--fc-content);color:var(--fc-text);font:600 12px var(--fc-font-ui);cursor:pointer}
+.fc-button:hover{background:var(--fc-hover)}
+.fc-button:focus-visible{outline:0;box-shadow:var(--fc-focus-ring)}
+.fc-button:disabled{opacity:.45;cursor:default}
+.fc-button--primary{color:white;background:var(--fc-accent-strong);border-color:var(--fc-accent-strong)}
+.fc-button--primary:hover{background:var(--fc-accent);border-color:var(--fc-accent)}
+.fc-button--quiet{border-color:transparent;background:transparent;color:var(--fc-text-secondary)}
+.fc-button--danger{color:var(--fc-danger)}
+.fc-search{height:32px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--fc-divider);border-radius:var(--fc-radius-control);background:var(--fc-control);font:12px var(--fc-font-ui);color:var(--fc-text-secondary)}
+.fc-search:focus-within{border-color:var(--fc-accent);box-shadow:var(--fc-focus-ring)}
+.fc-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fc-text);font:inherit}
+.fc-search input::placeholder{color:var(--fc-text-tertiary)}
+.fc-type-badge{display:inline-flex;align-items:center;border-radius:4px;padding:2px 5px;background:var(--fc-control);color:var(--fc-text-secondary);font:700 10px var(--fc-font-mono)}
+.fc-type-badge--accent{background:var(--fc-accent-soft);color:var(--fc-accent-strong)}
+.fc-sidebar-item{width:100%;height:34px;display:flex;align-items:center;gap:8px;border:0;border-radius:var(--fc-radius-row);padding:0 10px;background:transparent;color:var(--fc-text-secondary);font:600 12px var(--fc-font-ui);text-align:left;cursor:pointer}
+.fc-sidebar-item:hover{background:var(--fc-hover)}
+.fc-sidebar-item[aria-current="page"]{background:var(--fc-selected);color:var(--fc-accent-strong)}
+.fc-sidebar-item__count{margin-left:auto;font-size:11px;opacity:.7}
+.fc-clip-row{width:100%;padding:10px 11px;border:1px solid transparent;border-radius:var(--fc-radius-row);background:transparent;color:var(--fc-text);font:12px var(--fc-font-ui);text-align:left;cursor:pointer}
+.fc-clip-row:hover{background:var(--fc-hover)}
+.fc-clip-row[aria-selected="true"]{background:var(--fc-selected);border-color:var(--fc-accent-border)}
+.fc-clip-row__title{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-clip-row__preview{margin-top:4px;color:var(--fc-text-secondary);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-clip-row__meta{display:flex;align-items:center;gap:7px;margin-top:7px;color:var(--fc-text-tertiary);font-size:10px}
+.fc-status{display:inline-flex;align-items:center;gap:7px;font:11px var(--fc-font-ui);color:var(--fc-text-secondary)}
+.fc-status:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--fc-success)}
+.fc-status--paused:before{background:var(--fc-text-tertiary)}
+.fc-setting-row{min-height:57px;display:flex;align-items:center;gap:20px;padding:10px 14px;border-bottom:1px solid var(--fc-divider);font-family:var(--fc-font-ui)}
+.fc-setting-row:last-child{border-bottom:0}
+.fc-setting-row__copy{flex:1}
+.fc-setting-row__copy strong{display:block;font-size:12px;color:var(--fc-text);font-weight:640}
+.fc-setting-row__copy small{display:block;margin-top:3px;font-size:10px;color:var(--fc-text-tertiary)}
+.fc-toggle{width:34px;height:20px;border:0;border-radius:20px;background:var(--fc-text-tertiary);padding:2px;cursor:pointer}
+.fc-toggle:before{content:"";display:block;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003;transition:transform .16s}
+.fc-toggle[aria-checked="true"]{background:var(--fc-accent-strong)}
+.fc-toggle[aria-checked="true"]:before{transform:translateX(14px)}
+.fc-dialog{width:360px;padding:21px;border:1px solid var(--fc-divider);border-radius:var(--fc-radius-window);background:var(--fc-window);color:var(--fc-text);box-shadow:var(--fc-shadow);font-family:var(--fc-font-ui)}
+.fc-dialog h3{margin:0 0 7px;font-size:16px}
+.fc-dialog p{margin:0 0 17px;color:var(--fc-text-secondary);font-size:12px;line-height:1.5}
+.fc-dialog__actions{display:flex;justify-content:flex-end;gap:8px}

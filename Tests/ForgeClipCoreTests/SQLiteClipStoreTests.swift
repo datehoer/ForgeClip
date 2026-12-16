@@ -89,6 +89,20 @@ struct SQLiteClipStoreTests {
         #expect(clips[0].lastCopiedAt == Date(timeIntervalSince1970: 200))
     }
 
+    @Test func cleanupQueriesOnlyOldestUnpinnedRows() throws {
+        let store = try SQLiteClipStore(path: temporaryDatabasePath())
+        let service = ClipService(store: store, processor: ClipProcessor())
+        let pinned = try service.record(content: "pinned note", now: Date(timeIntervalSince1970: 100)).acceptedItem!
+        let older = try service.record(content: "older note", now: Date(timeIntervalSince1970: 200)).acceptedItem!
+        let newer = try service.record(content: "newer note", now: Date(timeIntervalSince1970: 300)).acceptedItem!
+        _ = try service.setPinned(id: pinned.id, isPinned: true)
+
+        #expect(try store.unpinnedItemCount() == 2)
+        #expect(try store.oldestUnpinnedItems(limit: 1).map(\.id) == [older.id])
+        #expect(try service.cleanup(maxHistoryCount: 1) == 1)
+        #expect(try service.recent(limit: 10).map(\.id) == [pinned.id, newer.id])
+    }
+
     @Test func sqliteStoreReturnsPagedRecentClipsInHistoryOrder() throws {
         let path = try temporaryDatabasePath()
         let service = try ClipService(

@@ -1,0 +1,8 @@
+:root {
+  --fc-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif; /* @kind font */
+  --fc-font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace; /* @kind font */
+  --fc-font-size-caption: 11px;
+  --fc-font-size-body: 13px;
+  --fc-font-size-title: 17px;
+  --fc-line-height: 1.42; /* @kind other */
+}

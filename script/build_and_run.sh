@@ -2,6 +2,9 @@
 set -euo pipefail
 
 MODE="${1:-run}"
+if [[ "$MODE" == "--debug" || "$MODE" == "debug" ]]; then
+    export CONFIGURATION=debug
+fi
 APP_NAME="ForgeClip"
 PROCESS_NAME="ForgeClipApp"
 BUNDLE_ID="dev.forgeclip.ForgeClip"

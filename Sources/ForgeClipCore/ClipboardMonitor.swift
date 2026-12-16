@@ -96,6 +96,12 @@ public final class ClipboardMonitor {
         self.service = service
     }
 
+    /// Consume only the revision just written by our capture pipeline. The next external
+    /// change is still observed even when it arrives before the next timer tick.
+    public func acknowledgeWrite(changeCount: Int) {
+        lastChangeCount = changeCount
+    }
+
     public func poll(now: Date = Date()) throws -> ClipboardMonitorPollResult {
         let currentChangeCount = pasteboard.changeCount
 

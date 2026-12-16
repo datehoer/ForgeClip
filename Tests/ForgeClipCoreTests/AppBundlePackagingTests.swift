@@ -50,7 +50,7 @@ struct AppBundlePackagingTests {
         #expect(infoPlist["CFBundleIdentifier"] as? String == "dev.forgeclip.ForgeClip")
         #expect(infoPlist["CFBundleName"] as? String == "ForgeClip")
         #expect(infoPlist["CFBundlePackageType"] as? String == "APPL")
-        #expect(infoPlist["LSUIElement"] as? Bool == true)
+        #expect(infoPlist["LSBackgroundOnly"] as? Bool == true)
     }
 
     private func writeExecutableFixture(to url: URL) throws {

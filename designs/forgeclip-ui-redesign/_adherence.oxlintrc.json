@@ -1,0 +1,218 @@
+{
+  "plugins": [
+    "react",
+    "import"
+  ],
+  "rules": {
+    "react/forbid-elements": [
+      "warn",
+      {
+        "forbid": []
+      }
+    ],
+    "no-restricted-imports": [
+      "warn",
+      {
+        "patterns": [
+          {
+            "group": [
+              "components/core/**"
+            ],
+            "message": "Import design-system components from 'index.js', not component internals."
+          }
+        ]
+      }
+    ],
+    "no-restricted-syntax": [
+      "warn",
+      {
+        "selector": "Literal[value=/#[0-9a-fA-F]{3,8}\\b/]",
+        "message": "Raw hex color — use a design-system color token via var()."
+      },
+      {
+        "selector": "Literal[value=/\\b\\d+px\\b/]",
+        "message": "Raw px value — use a design-system spacing token via var()."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ForgeButton'] > JSXAttribute > JSXIdentifier[name!=/^(?:children|variant|disabled|onClick|type|key|ref|className|style)$/]",
+        "message": "<ForgeButton> doesn't accept that prop. Declared props: children, variant, disabled, onClick, type."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ForgeButton'] > JSXAttribute[name.name='variant'] > Literal[value!=/^(?:primary|secondary|quiet|danger)$/]",
+        "message": "<ForgeButton> variant must be one of 'primary' | 'secondary' | 'quiet' | 'danger'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ForgeButton'] > JSXAttribute[name.name='type'] > Literal[value!=/^(?:button|submit)$/]",
+        "message": "<ForgeButton> type must be one of 'button' | 'submit'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ForgeClipRow'] > JSXAttribute > JSXIdentifier[name!=/^(?:title|preview|type|source|time|pinned|selected|onClick|key|ref|className|style|children)$/]",
+        "message": "<ForgeClipRow> doesn't accept that prop. Declared props: title, preview, type, source, time, pinned, selected, onClick."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ForgeDialog'] > JSXAttribute > JSXIdentifier[name!=/^(?:title|description|confirmLabel|onConfirm|onCancel|danger|key|ref|className|style|children)$/]",
+        "message": "<ForgeDialog> doesn't accept that prop. Declared props: title, description, confirmLabel, onConfirm, onCancel, danger."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ForgeSearchField'] > JSXAttribute > JSXIdentifier[name!=/^(?:value|onChange|placeholder|key|ref|className|style|children)$/]",
+        "message": "<ForgeSearchField> doesn't accept that prop. Declared props: value, onChange, placeholder."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ForgeSettingRow'] > JSXAttribute > JSXIdentifier[name!=/^(?:title|description|children|key|ref|className|style)$/]",
+        "message": "<ForgeSettingRow> doesn't accept that prop. Declared props: title, description, children."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ForgeSidebarItem'] > JSXAttribute > JSXIdentifier[name!=/^(?:label|count|selected|onClick|key|ref|className|style|children)$/]",
+        "message": "<ForgeSidebarItem> doesn't accept that prop. Declared props: label, count, selected, onClick."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ForgeStatus'] > JSXAttribute > JSXIdentifier[name!=/^(?:active|key|ref|className|style|children)$/]",
+        "message": "<ForgeStatus> doesn't accept that prop. Declared props: active."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ForgeToggle'] > JSXAttribute > JSXIdentifier[name!=/^(?:checked|onChange|label|key|ref|className|style|children)$/]",
+        "message": "<ForgeToggle> doesn't accept that prop. Declared props: checked, onChange, label."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ForgeTypeBadge'] > JSXAttribute > JSXIdentifier[name!=/^(?:label|accent|key|ref|className|style|children)$/]",
+        "message": "<ForgeTypeBadge> doesn't accept that prop. Declared props: label, accent."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/index.js"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ],
+  "x-omelette": {
+    "components": {
+      "ForgeButton": {
+        "replaces": []
+      },
+      "ForgeClipRow": {
+        "replaces": []
+      },
+      "ForgeDialog": {
+        "replaces": []
+      },
+      "ForgeSearchField": {
+        "replaces": []
+      },
+      "ForgeSettingRow": {
+        "replaces": []
+      },
+      "ForgeSidebarItem": {
+        "replaces": []
+      },
+      "ForgeStatus": {
+        "replaces": []
+      },
+      "ForgeToggle": {
+        "replaces": []
+      },
+      "ForgeTypeBadge": {
+        "replaces": []
+      }
+    },
+    "tokens": [
+      "--fc-accent",
+      "--fc-accent",
+      "--fc-accent-border",
+      "--fc-accent-border",
+      "--fc-accent-soft",
+      "--fc-accent-soft",
+      "--fc-accent-strong",
+      "--fc-accent-strong",
+      "--fc-canvas",
+      "--fc-canvas",
+      "--fc-code-bg",
+      "--fc-code-bg",
+      "--fc-content",
+      "--fc-content",
+      "--fc-control",
+      "--fc-control",
+      "--fc-danger",
+      "--fc-danger",
+      "--fc-divider",
+      "--fc-divider",
+      "--fc-focus-ring",
+      "--fc-font-mono",
+      "--fc-font-size-body",
+      "--fc-font-size-caption",
+      "--fc-font-size-title",
+      "--fc-font-ui",
+      "--fc-hover",
+      "--fc-hover",
+      "--fc-line-height",
+      "--fc-radius-control",
+      "--fc-radius-row",
+      "--fc-radius-window",
+      "--fc-selected",
+      "--fc-selected",
+      "--fc-shadow",
+      "--fc-shadow",
+      "--fc-sidebar",
+      "--fc-sidebar",
+      "--fc-space-1",
+      "--fc-space-2",
+      "--fc-space-3",
+      "--fc-space-4",
+      "--fc-space-5",
+      "--fc-success",
+      "--fc-success",
+      "--fc-text",
+      "--fc-text",
+      "--fc-text-secondary",
+      "--fc-text-secondary",
+      "--fc-text-tertiary",
+      "--fc-text-tertiary",
+      "--fc-warning",
+      "--fc-warning",
+      "--fc-window",
+      "--fc-window"
+    ],
+    "tokenKinds": {
+      "--fc-accent": "color",
+      "--fc-accent-strong": "color",
+      "--fc-accent-soft": "color",
+      "--fc-accent-border": "color",
+      "--fc-text": "color",
+      "--fc-text-secondary": "color",
+      "--fc-text-tertiary": "color",
+      "--fc-canvas": "color",
+      "--fc-window": "color",
+      "--fc-sidebar": "color",
+      "--fc-content": "color",
+      "--fc-control": "color",
+      "--fc-divider": "color",
+      "--fc-hover": "color",
+      "--fc-selected": "color",
+      "--fc-success": "color",
+      "--fc-danger": "color",
+      "--fc-warning": "color",
+      "--fc-code-bg": "color",
+      "--fc-shadow": "shadow",
+      "--fc-font-ui": "font",
+      "--fc-font-mono": "font",
+      "--fc-font-size-caption": "spacing",
+      "--fc-font-size-body": "spacing",
+      "--fc-font-size-title": "spacing",
+      "--fc-line-height": "other",
+      "--fc-space-1": "spacing",
+      "--fc-space-2": "spacing",
+      "--fc-space-3": "spacing",
+      "--fc-space-4": "spacing",
+      "--fc-space-5": "spacing",
+      "--fc-radius-control": "spacing",
+      "--fc-radius-row": "spacing",
+      "--fc-radius-window": "spacing",
+      "--fc-focus-ring": "shadow"
+    },
+    "fontFamilies": []
+  }
+}

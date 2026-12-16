@@ -76,7 +76,8 @@ public enum ForgeClipAppBootstrap {
                 skipSensitiveContent: settings.shouldSkipSensitiveContent
             ),
             imageStore: imageStore,
-            maxHistoryCount: settings.maxHistoryCount
+            maxHistoryCount: settings.maxHistoryCount,
+            settingsProvider: { settingsService.settings }
         )
         let monitor = ClipboardMonitor(
             pasteboard: SystemPasteboardReader(),

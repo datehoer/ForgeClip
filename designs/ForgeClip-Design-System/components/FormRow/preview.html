@@ -1,0 +1,17 @@
+<!-- @dsCard group="Forms" height=280 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>body{padding:16px;}</style></head>
+<body>
+<div id="root" class="fc-root"></div>
+<script>
+var F = window.ForgeClip, h = React.createElement;
+function Both(el){ return h('div',{className:'fc-stack',style:{gap:'12px'}}, el('zh'), h(F.Locale,{lang:'en'}, el('en'))); }
+function Switch(render){ function D(){ var s=React.useState('zh'); return h('div',{className:'fc-stack',style:{gap:'12px',alignItems:'flex-start'}}, h(F.SegmentedControl,{value:s[0],onChange:s[1],label:'Language',options:[{value:'zh',label:'简体中文'},{value:'en',label:'English'}]}), h(F.Locale,{lang:s[0]}, render(s[0]))); } return h(D); }
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{style:{maxWidth:'480px'}}, h(F.FormGroup,{title:'历史记录',footnote:'设置立即生效。'},
+ h(F.FormRow,{label:'选择后自动粘贴',description:'按 ↩ 或点按记录时直接粘贴到前台应用。'}, h(F.Toggle,{checked:true,label:'选择后自动粘贴'})),
+ h(F.FormRow,{label:'保留记录数',description:'不含置顶记录'}, h('input',{className:'fc-number',defaultValue:'1000','aria-label':'保留记录数'})),
+ h(F.FormRow,{label:'打开历史面板'}, h(F.ShortcutRecorder,{value:'⌘⇧V'})))));
+</script>
+</body>
+</html>

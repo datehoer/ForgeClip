@@ -4,7 +4,7 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/.." && pwd)"
 
-configuration="${CONFIGURATION:-debug}"
+configuration="${CONFIGURATION:-release}"
 product_name="${PRODUCT_NAME:-ForgeClipApp}"
 app_name="${APP_NAME:-ForgeClip}"
 bundle_identifier="${BUNDLE_IDENTIFIER:-dev.forgeclip.ForgeClip}"
@@ -17,6 +17,15 @@ icon_generator="$repo_root/scripts/generate-app-icon.swift"
 skip_build="${SKIP_BUILD:-0}"
 bin_path="${BIN_PATH:-}"
 clang_module_cache="${CLANG_MODULE_CACHE_PATH:-$repo_root/.build/clang-module-cache}"
+
+# A Rosetta shell otherwise makes SwiftPM silently produce an x86_64 app on Apple Silicon.
+if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app/Contents/Developer ]]; then
+    export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
+swift_command=(/usr/bin/swift)
+if [[ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null || true)" == "1" ]]; then
+    swift_command=(/usr/bin/arch -arm64 /usr/bin/swift)
+fi
 
 if [[ -z "$output_dir" || "$output_dir" == "/" ]]; then
     echo "Refusing to use unsafe OUTPUT_DIR: $output_dir" >&2
@@ -42,8 +51,14 @@ if [[ "$skip_build" == "1" ]]; then
 else
     mkdir -p "$clang_module_cache"
     export CLANG_MODULE_CACHE_PATH="$clang_module_cache"
-    swift build --configuration "$configuration" --product "$product_name"
-    bin_path="$(swift build --configuration "$configuration" --show-bin-path)"
+    bin_path="$("${swift_command[@]}" build --configuration "$configuration" --show-bin-path)"
+    # SwiftPM's command-line accessor looks in the bundle root, which is outside
+    # Contents/Resources and must stay empty for a signed app. Supply package-only
+    # accessors via the compiler's virtual file system. Leave dependencies untouched.
+    overlay="$repo_root/.build/forgeclip-resources-$configuration.json"
+    /usr/bin/python3 "$script_dir/bundle-resources.py" "$bin_path" "$overlay"
+    "${swift_command[@]}" build --configuration "$configuration" --product "$product_name" \
+        -Xswiftc -vfsoverlay -Xswiftc "$overlay"
 fi
 executable_path="$bin_path/$product_name"
 
@@ -64,7 +79,7 @@ cp "$executable_path" "$macos_dir/$product_name"
 cp "$template_plist" "$contents_dir/Info.plist"
 
 find "$bin_path" -maxdepth 1 -type d -name "*.bundle" -exec cp -R {} "$resources_dir/" \;
-/usr/bin/swift "$icon_generator" "$resources_dir/$icon_name.icns"
+"${swift_command[@]}" "$icon_generator" "$resources_dir/$icon_name.icns"
 
 plist="$contents_dir/Info.plist"
 plist_buddy="/usr/libexec/PlistBuddy"

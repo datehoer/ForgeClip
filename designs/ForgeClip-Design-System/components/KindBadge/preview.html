@@ -1,0 +1,14 @@
+<!-- @dsCard group="Content" height=96 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>body{padding:16px;}</style></head>
+<body>
+<div id="root" class="fc-root"></div>
+<script>
+var F = window.ForgeClip, h = React.createElement;
+function Both(el){ return h('div',{className:'fc-stack',style:{gap:'12px'}}, el('zh'), h(F.Locale,{lang:'en'}, el('en'))); }
+function Switch(render){ function D(){ var s=React.useState('zh'); return h('div',{className:'fc-stack',style:{gap:'12px',alignItems:'flex-start'}}, h(F.SegmentedControl,{value:s[0],onChange:s[1],label:'Language',options:[{value:'zh',label:'简体中文'},{value:'en',label:'English'}]}), h(F.Locale,{lang:s[0]}, render(s[0]))); } return h(D); }
+ReactDOM.createRoot(document.getElementById('root')).render(Both(function(){ return h('div',{className:'fc-row'}, Object.keys(F.KINDS).map(function(k){return h(F.KindBadge,{key:k,kind:k});})); }));
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>ForgeClip</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--window); color:var(--ink); font-family:var(--font-sans); overflow:hidden; padding:0; }
+  .cover { position:relative; height:288px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; width:480px; height:288px; }
+  .teal { fill:var(--brand-teal); }
+  .slate { fill:var(--brand-slate); }
+  .accent { fill:var(--accent); }
+  .deep { fill:var(--ink); }
+  .track { fill:var(--fill-track); }
+  .blk { rx:var(--radius-lg); }
+  .row { rx:var(--radius-sm); }
+  .words { position:absolute; left:var(--space-8); bottom:var(--space-8); max-width:440px; }
+  .name { margin:0; font-size:80px; line-height:.92; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
+  .tag { margin:var(--space-3) 0 0 3px; font-size:14px; line-height:20px; color:var(--ink-secondary); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      brand-teal 144×280 slab bled off the top (logo 的剪贴板夹色，最大块) · ink 272×224 bleeding off the right edge (面板；深色主题自动反白) · brand-slate 64×64 once (logo 底色) — ≈ 36% of 960×288
+  arrangement one tall teal slab with the list panel beside it and a small slate satellite, bottoms on one line space-6 above the edge, space-4 gutters
+  pattern     tiles cut by radius-sm, from "dense UI / row-clip list": the history list — space-6-tall rows at a space-8 pitch inside the ink block, the selected row in accent, the rest fill-track; three short brand-slate rows cut into the slab (pinned clips)
+  scales      sides in space-4/space-8 multiples; gutters space-4; row pitch space-8; corners radius-lg (blocks), radius-sm (rows)
+-->
+<rect class="teal blk" x="16" y="-16" width="144" height="280" rx="12"/>
+<rect class="slate row" x="32" y="184" width="96" height="16" rx="6"/>
+<rect class="slate row" x="32" y="208" width="112" height="16" rx="6"/>
+<rect class="slate row" x="32" y="232" width="64" height="16" rx="6"/>
+<rect class="slate blk" x="176" y="200" width="64" height="64" rx="12"/>
+<rect class="deep blk" x="256" y="24" width="256" height="240" rx="12"/>
+<rect class="track row" x="272" y="48" width="192" height="24" rx="6"/>
+<rect class="accent row" x="272" y="80" width="240" height="24" rx="6"/>
+<rect class="track row" x="272" y="112" width="160" height="24" rx="6"/>
+<rect class="track row" x="272" y="144" width="176" height="24" rx="6"/>
+<rect class="track row" x="272" y="176" width="128" height="24" rx="6"/>
+<rect class="track row" x="272" y="208" width="152" height="24" rx="6"/>
+</svg>
+</div>
+<div class="words">
+  <h1 class="name">ForgeClip</h1>
+  <p class="tag">常驻菜单栏的本地剪贴板历史 · Local clipboard history for macOS</p>
+</div>
+</div>
+</body>
+</html>

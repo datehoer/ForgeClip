@@ -340,6 +340,25 @@ struct HistoryMenuModelTests {
         #expect(try fixture.clipService.recent(limit: 10).isEmpty)
     }
 
+    @Test func deleteRemovesOnlySelectedRecordAndReconcilesSelection() throws {
+        let fixture = HistoryMenuFixture()
+        let older = try fixture.clipService.record(
+            content: "older deletion sample",
+            now: Date(timeIntervalSince1970: 100)
+        ).acceptedItem!
+        let newer = try fixture.clipService.record(
+            content: "newer deletion sample",
+            now: Date(timeIntervalSince1970: 200)
+        ).acceptedItem!
+        fixture.model.refresh()
+        fixture.model.select(id: newer.id)
+
+        #expect(fixture.model.delete(id: newer.id))
+        #expect(fixture.model.items.map(\.id) == [older.id])
+        #expect(fixture.model.selectedItemID == older.id)
+        #expect(try fixture.clipService.get(id: newer.id) == nil)
+    }
+
     @Test func historyItemsExposeImageMetadataForUIPreview() throws {
         let imageStore = HistoryFakeImageStore()
         let fixture = HistoryMenuFixture(imageStore: imageStore)

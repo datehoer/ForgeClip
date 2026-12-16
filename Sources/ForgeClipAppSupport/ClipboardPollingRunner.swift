@@ -47,7 +47,17 @@ public struct ClipboardPollingStatus: Equatable {
 }
 
 public final class ClipboardPollingRunner: ObservableObject {
-    @Published public private(set) var status: ClipboardPollingStatus
+    // SwiftUI only presents running state, totals and errors. Keep the diagnostic
+    // poll count accurate without invalidating every idle menu and history view.
+    public let objectWillChange = ObservableObjectPublisher()
+    public private(set) var status: ClipboardPollingStatus {
+        willSet {
+            if newValue.isRunning != status.isRunning || newValue.recordedCount != status.recordedCount ||
+                newValue.skippedCount != status.skippedCount || newValue.lastErrorMessage != status.lastErrorMessage {
+                objectWillChange.send()
+            }
+        }
+    }
 
     private let monitor: ClipboardMonitor
     private let scheduler: ClipboardPollingScheduling
@@ -80,6 +90,17 @@ public final class ClipboardPollingRunner: ObservableObject {
         status.isRunning = false
     }
 
+    public func recordedCapture() {
+        var next = status
+        next.recordedCount += 1
+        next.lastResult = .recorded(.image)
+        status = next
+    }
+
+    public func acknowledgeWrite(changeCount: Int) {
+        monitor.acknowledgeWrite(changeCount: changeCount)
+    }
+
     @discardableResult
     public func poll(now: Date = Date()) -> ClipboardPollingStatus {
         do {
@@ -93,27 +114,29 @@ public final class ClipboardPollingRunner: ObservableObject {
     }
 
     private func apply(_ result: ClipboardMonitorPollResult) {
-        status.pollCount += 1
-        status.lastErrorMessage = nil
+        var next = status
+        next.pollCount += 1
+        next.lastErrorMessage = nil
 
         switch result {
         case .initialized:
-            status.lastResult = .initialized
+            next.lastResult = .initialized
         case .unchanged:
-            status.lastResult = .unchanged
+            next.lastResult = .unchanged
         case .noText:
-            status.skippedCount += 1
-            status.lastResult = .noText
+            next.skippedCount += 1
+            next.lastResult = .noText
         case let .excludedApp(application):
-            status.skippedCount += 1
-            status.lastResult = .excludedApp(bundleID: application?.bundleID)
+            next.skippedCount += 1
+            next.lastResult = .excludedApp(bundleID: application?.bundleID)
         case let .skipped(reason):
-            status.skippedCount += 1
-            status.lastResult = .skipped(reason)
+            next.skippedCount += 1
+            next.lastResult = .skipped(reason)
         case let .recorded(item):
-            status.recordedCount += 1
-            status.lastResult = .recorded(item.contentType)
+            next.recordedCount += 1
+            next.lastResult = .recorded(item.contentType)
         }
+        status = next
     }
 }
 
@@ -131,6 +154,7 @@ private final class ScheduledPollingTimer: NSObject, PollingTimer {
             userInfo: nil,
             repeats: true
         )
+        timer.tolerance = interval * 0.1
         self.timer = timer
         RunLoop.main.add(timer, forMode: .common)
     }

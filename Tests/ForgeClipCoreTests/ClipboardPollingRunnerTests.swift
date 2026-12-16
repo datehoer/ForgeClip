@@ -48,6 +48,22 @@ struct ClipboardPollingRunnerTests {
         #expect(try fixture.service.recent(limit: 10).isEmpty)
     }
 
+    @Test func captureWriteIsNotPolledTwiceAndNextExternalCopyIsRecorded() throws {
+        let fixture = makeFixture()
+        fixture.runner.start()
+        fixture.scheduler.timers[0].fire()
+        fixture.pasteboard.changeCount = 3
+        fixture.pasteboard.content = "synthetic image placeholder"
+        fixture.runner.acknowledgeWrite(changeCount: 3)
+        fixture.scheduler.timers[0].fire()
+        #expect(fixture.runner.status.lastResult == .unchanged)
+        #expect(try fixture.service.recent(limit: 10).isEmpty)
+        fixture.pasteboard.changeCount = 4
+        fixture.pasteboard.content = "synthetic external text"
+        fixture.scheduler.timers[0].fire()
+        #expect(try fixture.service.recent(limit: 10).count == 1)
+    }
+
     @Test func stopInvalidatesTimerAndMarksRunnerStopped() {
         let fixture = makeFixture()
 

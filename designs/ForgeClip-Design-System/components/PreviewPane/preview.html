@@ -1,0 +1,15 @@
+<!-- @dsCard group="Content" height=440 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><style>body{padding:16px;}</style></head>
+<body>
+<div id="root" class="fc-root"></div>
+<script>
+var F = window.ForgeClip, h = React.createElement;
+function Both(el){ return h('div',{className:'fc-stack',style:{gap:'12px'}}, el('zh'), h(F.Locale,{lang:'en'}, el('en'))); }
+function Switch(render){ function D(){ var s=React.useState('zh'); return h('div',{className:'fc-stack',style:{gap:'12px',alignItems:'flex-start'}}, h(F.SegmentedControl,{value:s[0],onChange:s[1],label:'Language',options:[{value:'zh',label:'简体中文'},{value:'en',label:'English'}]}), h(F.Locale,{lang:s[0]}, render(s[0]))); } return h(D); }
+var a={"kind": "code", "preview": "let hash = SHA256.hash(data: payload)", "source": "Xcode", "time": "8 分钟前", "copies": 2, "content": "let hash = SHA256.hash(data: payload)\nlet key = hash.compactMap { String(format: \"%02x\", $0) }.joined()", "bundleId": "com.apple.dt.Xcode", "size": "104 B", "pastes": 1, "pinned": true}, b={"kind": "rich", "preview": "发布说明：v1.2 新增局域网同步", "source": "Pages", "time": "20 分钟前", "copies": 1, "bundleId": "com.apple.iWork.Pages", "size": "2.1 KB", "pastes": 0, "html": "<h3>发布说明</h3><p>v1.2 新增 <b>局域网同步</b> 与 <a href=\"#\">SSH 图片智能粘贴</a>。</p><ul><li>支持 Termius、iTerm2</li><li>同步内容端到端加密</li></ul>"};
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'fc-row',style:{alignItems:'stretch',flexWrap:'nowrap'}}, h('div',{style:{width:'320px',height:'400px',borderRadius:'8px',overflow:'hidden',border:'1px solid var(--separator)'}}, h(F.PreviewPane,{clip:a})), h(F.Locale,{lang:'en'}, h('div',{style:{width:'320px',height:'400px',borderRadius:'8px',overflow:'hidden',border:'1px solid var(--separator)'}}, h(F.PreviewPane,{clip:b})))));
+</script>
+</body>
+</html>

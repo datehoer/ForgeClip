@@ -3,6 +3,8 @@ import Foundation
 public protocol ClipStore {
     func allItems() throws -> [ClipItem]
     func itemCount() throws -> Int
+    func unpinnedItemCount() throws -> Int
+    func oldestUnpinnedItems(limit: Int) throws -> [ClipItem]
     func searchItemCount(query: String) throws -> Int
     func recentItems(limit: Int, offset: Int) throws -> [ClipItem]
     func searchItems(query: String, limit: Int, offset: Int) throws -> [ClipItem]
@@ -14,6 +16,23 @@ public protocol ClipStore {
 }
 
 public extension ClipStore {
+    func unpinnedItemCount() throws -> Int {
+        try allItems().filter { !$0.isPinned }.count
+    }
+
+    func oldestUnpinnedItems(limit: Int) throws -> [ClipItem] {
+        guard limit > 0 else { return [] }
+        return Array(try allItems()
+            .filter { !$0.isPinned }
+            .sorted {
+                if $0.lastCopiedAt != $1.lastCopiedAt {
+                    return $0.lastCopiedAt < $1.lastCopiedAt
+                }
+                return $0.createdAt < $1.createdAt
+            }
+            .prefix(limit))
+    }
+
     func itemCount() throws -> Int {
         try allItems().count
     }

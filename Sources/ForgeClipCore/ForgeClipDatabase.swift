@@ -56,6 +56,15 @@ public enum ForgeClipDatabase {
             try db.create(index: "idx_clips_is_pinned", on: "clips", columns: ["is_pinned"], ifNotExists: true)
         }
 
+        migrator.registerMigration("clipHistoryOrderIndex") { db in
+            try db.create(
+                index: "idx_clips_history_order",
+                on: "clips",
+                columns: ["is_pinned", "last_copied_at", "created_at"],
+                ifNotExists: true
+            )
+        }
+
         try migrator.migrate(dbQueue)
     }
 }
