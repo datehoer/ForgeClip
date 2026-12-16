@@ -96,7 +96,8 @@ private enum SettingsTab: CaseIterable, Identifiable {
 
 private struct GeneralSettingsPane: View {
     @ObservedObject var model: SettingsEditorModel
-    @AppStorage("forgeclip.menu.visible") private var showMenu = true
+    @AppStorage(MenuBarMode.defaultsKey) private var mode: MenuBarMode = .minimal
+    @State private var historyKey = KeyboardShortcuts.Name.showHistoryPanel.shortcut?.description
     @State private var loginMessage = ""
     @State private var loginBusy = false
 
@@ -120,9 +121,30 @@ private struct GeneralSettingsPane: View {
                 .disabled(loginBusy)
                 .onAppear { model.launchAtLogin = SMAppService.mainApp.status == .enabled }
                 if !loginMessage.isEmpty { Text(loginMessage).foregroundStyle(.secondary) }
-                Toggle("显示菜单栏图标", isOn: $showMenu)
-                    .disabled(showMenu && KeyboardShortcuts.Name.showHistoryPanel.shortcut == nil)
-                Text("隐藏后可通过历史面板快捷键进入设置。重新打开应用也会恢复图标。")
+            }
+            SettingsSection(title: "菜单栏模式") {
+                Picker("菜单栏模式", selection: $mode) {
+                    ForEach(MenuBarMode.allCases) { choice in
+                        Text(choice == .minimal ? "极简（默认）" : choice.title)
+                            .tag(choice)
+                            .disabled(choice == .hidden && historyKey == nil)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                Text(modeExplanation)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                if historyKey == nil {
+                    Text("请先设置打开历史面板的快捷键，才能隐藏图标。")
+                        .font(.caption).foregroundStyle(ForgeClipStyle.warning)
+                }
+            }
+            SettingsSection(title: "全局快捷键") {
+                SettingsShortcutRow {
+                    historyKey = KeyboardShortcuts.Name.showHistoryPanel.shortcut?.description
+                }
+                Text("三种模式共用快捷键。截图和贴图的快捷键可在「截图」中修改。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             SettingsSection(title: "历史记录") {
@@ -143,9 +165,14 @@ private struct GeneralSettingsPane: View {
                 )
             }
 
-            SettingsSection(title: "快捷键") {
-                SettingsShortcutRow()
-            }
+        }
+    }
+
+    private var modeExplanation: String {
+        switch mode {
+        case .minimal: "左键直接截图，右键或按住 Control 点按打开工具菜单。"
+        case .standard: "点按图标，打开截图、贴图和最近三条复制记录。"
+        case .hidden: "不显示图标。按 \(historyKey ?? "历史快捷键") 打开历史面板，在「设置」里恢复图标。"
         }
     }
 }
@@ -343,6 +370,7 @@ private struct SettingsInputRow: View {
 }
 
 private struct SettingsShortcutRow: View {
+    let changed: () -> Void
     var body: some View {
         HStack(alignment: .center, spacing: 24) {
             SettingsRowText(
@@ -350,7 +378,7 @@ private struct SettingsShortcutRow: View {
                 subtitle: "在其他应用中也可以使用此快捷键。"
             )
 
-            CaptureShortcutRecorder(name: .showHistoryPanel)
+            CaptureShortcutRecorder(name: .showHistoryPanel, onShortcutChange: changed)
                 .frame(width: 132)
         }
     }

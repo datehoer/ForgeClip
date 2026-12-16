@@ -78,6 +78,15 @@ public final class SQLiteClipStore: ClipStore {
         }
     }
 
+    public func latestCopies(limit: Int) throws -> [ClipItem] {
+        guard limit > 0 else { return [] }
+        return try dbQueue.read { db in
+            try Row.fetchAll(db,
+                sql: "SELECT * FROM clips ORDER BY last_copied_at DESC, created_at DESC LIMIT ?",
+                arguments: [limit]).map(decodeItem)
+        }
+    }
+
     public func recentItems(limit: Int, offset: Int = 0) throws -> [ClipItem] {
         let safeLimit = max(0, limit)
         guard safeLimit > 0 else {

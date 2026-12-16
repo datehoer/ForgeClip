@@ -58,7 +58,7 @@ enum ForgeClipStyle {
 enum ForgeClipMetrics {
     static let panelWidth: CGFloat = 760
     static let panelHeight: CGFloat = 480
-    static let menuWidth: CGFloat = 360
+    static let menuWidth: CGFloat = 340
     static let settingsWidth: CGFloat = 640
     static let sidebarWidth: CGFloat = 176
     static let previewWidth: CGFloat = 280

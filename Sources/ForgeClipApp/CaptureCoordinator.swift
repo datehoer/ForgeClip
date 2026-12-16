@@ -57,6 +57,10 @@ final class CaptureCoordinator: NSObject {
         closing?.contentView = nil
     }
 
+    var canRestartForUpdate: Bool {
+        panel == nil && request == nil && !output.busy && output.pins.panels.isEmpty
+    }
+
     private var activeScreen: NSScreen? {
         NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main
     }
@@ -68,14 +72,7 @@ final class CaptureCoordinator: NSObject {
         }
         cancel()
         output.notice.dismiss()
-        guard CGPreflightScreenCaptureAccess() else {
-            if !UserDefaults.standard.bool(forKey: "capture.requested") {
-                UserDefaults.standard.set(true, forKey: "capture.requested")
-                CGRequestScreenCaptureAccess()
-            }
-            output.notice.show("请在系统设置的屏幕录制中允许 ForgeClip，然后再试")
-            return
-        }
+        guard ScreenPermissionGuide.shared.readyForCapture() else { return }
         guard let screen = activeScreen,
             let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?
                 .uint32Value
@@ -220,7 +217,9 @@ final class CaptureCoordinator: NSObject {
     private func fail(_ ticket: Int) {
         guard ticket == generation else { return }
         cancel()
-        output.notice.show("截取失败，请检查屏幕录制权限或重新选择窗口")
+        if ScreenPermissionGuide.shared.readyForCapture() {
+            output.notice.show("截取失败，请重新选择窗口或重试")
+        }
     }
 
     private func capture(_ window: SCWindow, ticket: Int, screen: NSScreen) async throws {

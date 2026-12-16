@@ -1,4 +1,5 @@
 import AppKit
+@preconcurrency import KeyboardShortcuts
 import ForgeClipAppSupport
 import ForgeClipCore
 import SwiftUI
@@ -682,6 +683,7 @@ private struct HistoryPanelRootView: View {
 }
 
 private struct HistoryPanelStatusBar: View {
+    @State private var historyKey = KeyboardShortcuts.Name.showHistoryPanel.shortcut?.description
     @ObservedObject var runner: ClipboardPollingRunner
     var loadedCount: Int
     var totalCount: Int
@@ -693,8 +695,10 @@ private struct HistoryPanelStatusBar: View {
             Rectangle()
                 .fill(ForgeClipStyle.outline)
                 .frame(width: 1, height: 12)
-            Label(HistoryShortcutHints.showHistoryPanel, systemImage: "keyboard")
-                .help("显示或隐藏历史面板")
+            if let historyKey {
+                Label(historyKey, systemImage: "keyboard")
+                    .help("显示或隐藏历史面板")
+            }
 
             Button(action: clearAction) {
                 Label("清空历史…", systemImage: "trash")
@@ -714,6 +718,9 @@ private struct HistoryPanelStatusBar: View {
         .foregroundStyle(ForgeClipStyle.inkSecondary)
         .padding(.horizontal, 16)
         .frame(height: 30)
+        .onReceive(NotificationCenter.default.publisher(for: .forgeClipShortcutChanged)) { _ in
+            historyKey = KeyboardShortcuts.Name.showHistoryPanel.shortcut?.description
+        }
         .background(ForgeClipStyle.window)
         .overlay(alignment: .top) {
             ForgeClipStyle.outline.frame(height: 1)

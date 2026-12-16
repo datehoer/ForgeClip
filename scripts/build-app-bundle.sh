@@ -9,8 +9,16 @@ product_name="${PRODUCT_NAME:-ForgeClipApp}"
 app_name="${APP_NAME:-ForgeClip}"
 bundle_identifier="${BUNDLE_IDENTIFIER:-dev.forgeclip.ForgeClip}"
 icon_name="${ICON_NAME:-ForgeClip}"
-version="${VERSION:-0.1}"
-build_version="${BUILD_VERSION:-1}"
+version="${VERSION:-$(<"$repo_root/Packaging/VERSION")}"
+# A release generated from main can be ahead of the manual version floor.
+if [[ -z "${VERSION:-}" && -e "$repo_root/.git" ]]; then
+    tag="$(git -C "$repo_root" tag --merged HEAD --list 'v*' --sort=-version:refname |
+        /usr/bin/awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !seen++ { print substr($0, 2) }')"
+    if [[ -n "$tag" ]]; then
+        version="$(printf '%s\n' "$version" "$tag" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)"
+    fi
+fi
+build_version="${BUILD_VERSION:-8}"
 output_dir="${OUTPUT_DIR:-$repo_root/.build/app}"
 template_plist="$repo_root/Packaging/ForgeClipAppInfo.plist"
 icon_generator="$repo_root/scripts/generate-app-icon.swift"
@@ -67,12 +75,16 @@ if [[ ! -x "$executable_path" ]]; then
     exit 2
 fi
 
-app_path="$output_dir/$app_name.app"
+[[ "$app_name" != */* && -n "$app_name" ]] || exit 2
+mkdir -p "$output_dir"
+destination="$output_dir/$app_name.app"
+stage="$(mktemp -d "$output_dir/.forgeclip-build.XXXXXXXX")"
+trap 'if [[ ! -e "$stage/previous.app" ]]; then rm -r -- "$stage"; fi' EXIT
+app_path="$stage/$app_name.app"
 contents_dir="$app_path/Contents"
 macos_dir="$contents_dir/MacOS"
 resources_dir="$contents_dir/Resources"
 
-rm -rf "$app_path"
 mkdir -p "$macos_dir" "$resources_dir"
 
 cp "$executable_path" "$macos_dir/$product_name"
@@ -94,4 +106,34 @@ plist_buddy="/usr/libexec/PlistBuddy"
 printf "APPL????" > "$contents_dir/PkgInfo"
 plutil -lint "$plist" >/dev/null
 
-echo "Built $app_path"
+# The packaging test uses a shell fixture instead of a Mach-O executable.
+if [[ "$skip_build" != 1 || "${FORGECLIP_PACKAGING_FIXTURE:-0}" != 1 ]]; then
+    "$script_dir/sign-local-app.sh" "$app_path"
+fi
+if [[ -e "$destination" ]]; then
+    mv "$destination" "$stage/previous.app"
+fi
+if ! mv "$app_path" "$destination"; then
+    if [[ -e "$stage/previous.app" ]]; then mv "$stage/previous.app" "$destination"; fi
+    exit 1
+fi
+if [[ -d "$stage/previous.app" ]]; then rm -r -- "$stage/previous.app"; fi
+echo "Built $destination"
+
+# Enabled per checkout. Only ordinary signed Release builds are offered to this Mac.
+if [[ -f "$repo_root/.local/automatic-updates" && "$skip_build" == 0 && "$configuration" == release &&
+      "$bundle_identifier" == dev.forgeclip.ForgeClip && "$app_name" == ForgeClip &&
+      "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "${FORGECLIP_QUEUE_UPDATE:-auto}" != 0 &&
+      ( -z "${OUTPUT_DIR:-}" || "${FORGECLIP_QUEUE_UPDATE:-auto}" == 1 ) ]]; then
+    inbox="$HOME/Library/Application Support/ForgeClip/Updates"
+    arch_name="$(/usr/bin/lipo -archs "$destination/Contents/MacOS/$product_name")"
+    mkdir -p "$inbox"
+    archive="$(mktemp "$inbox/.incoming.XXXXXXXX")"
+    if /usr/bin/ditto -c -k --keepParent "$destination" "$archive"; then
+        mv -f "$archive" "$inbox/ForgeClip-$version-$arch_name.zip"
+        echo "Queued $version for automatic update."
+    else
+        rm -- "$archive"
+        exit 1
+    fi
+fi

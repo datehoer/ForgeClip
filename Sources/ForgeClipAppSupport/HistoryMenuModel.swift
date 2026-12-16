@@ -73,6 +73,20 @@ public final class HistoryMenuModel: ObservableObject {
         self.pageSize = max(1, pageSize)
     }
 
+    @Published public private(set) var quickItems: [HistoryMenuItem] = []
+    @Published public private(set) var quickLoadFailed = false
+
+    // A compact popup must not overwrite the full panel's query, pagination or selection.
+    public func refreshQuickItems() {
+        do {
+            quickItems = try clipService.latestCopies(limit: 3).map { HistoryMenuItem(clip: $0) }
+            quickLoadFailed = false
+        } catch {
+            quickItems = []
+            quickLoadFailed = true
+        }
+    }
+
     public func refresh() {
         load(query: query, reset: true)
     }

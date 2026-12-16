@@ -1,3 +1,4 @@
+import Foundation
 @preconcurrency import KeyboardShortcuts
 
 extension KeyboardShortcuts.Name {
@@ -5,4 +6,8 @@ extension KeyboardShortcuts.Name {
         "showHistoryPanel",
         default: .init(.v, modifiers: [.command, .shift])
     )
+}
+
+extension Notification.Name {
+    static let forgeClipShortcutChanged = Notification.Name("ForgeClip.shortcutChanged")
 }

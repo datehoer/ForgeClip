@@ -1,4 +1,5 @@
 import AppKit
+@preconcurrency import KeyboardShortcuts
 import SwiftUI
 
 // Keep the status item outside SwiftUI's scene graph. History refreshes must
@@ -6,7 +7,6 @@ import SwiftUI
 @main
 @MainActor
 final class ForgeClipDelegate: NSObject, NSApplicationDelegate {
-    private static let visibilityKey = "forgeclip.menu.visible"
     private var menu: StatusMenuController?
 
     static func main() {
@@ -20,23 +20,44 @@ final class ForgeClipDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        UserDefaults.standard.register(defaults: [Self.visibilityKey: true])
-        NSApp.mainMenu = makeMainMenu()
-        menu = StatusMenuController(model: ForgeClipAppModel())
-        syncVisibility()
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(syncVisibility), name: UserDefaults.didChangeNotification, object: nil)
+        if let text = ProcessInfo.processInfo.environment["FORGECLIP_PREVIOUS_PID"],
+           let pid = Int32(text), pid > 1, pid != getpid(),
+           let previous = NSRunningApplication(processIdentifier: pid),
+           previous.bundleIdentifier == Bundle.main.bundleIdentifier {
+            Task {
+                for _ in 0..<100 where !previous.isTerminated {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                guard previous.isTerminated else { NSApp.terminate(nil); return }
+                startServices()
+            }
+        } else {
+            startServices()
+        }
     }
 
-    @objc private func syncVisibility() {
-        menu?.setVisible(UserDefaults.standard.bool(forKey: Self.visibilityKey))
+    private func startServices() {
+        NSApp.mainMenu = makeMainMenu()
+        let model = ForgeClipAppModel()
+        menu = StatusMenuController(model: model, mode: Self.preferredMode())
+        AutomaticUpdates.start(model: model)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(syncMode), name: UserDefaults.didChangeNotification,
+            object: UserDefaults.standard)
+    }
+
+    private static func preferredMode() -> MenuBarMode {
+        MenuBarMode.resolve(
+            in: .standard, hasHistoryShortcut: KeyboardShortcuts.Name.showHistoryPanel.shortcut != nil)
+    }
+
+    @objc private func syncMode() {
+        menu?.apply(Self.preferredMode())
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !UserDefaults.standard.bool(forKey: Self.visibilityKey) {
-            UserDefaults.standard.set(true, forKey: Self.visibilityKey)
-        }
-        return false
+        // Reopening must not activate the app or silently undo the user's hidden mode.
+        false
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -49,7 +70,7 @@ final class ForgeClipDelegate: NSObject, NSApplicationDelegate {
         let edit = NSMenu(title: "编辑")
         for (title, selector, key) in [
             ("撤销", "undo:", "z"), ("重做", "redo:", "Z"), ("剪切", "cut:", "x"),
-            ("复制", "copy:", "c"), ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a")
+            ("复制", "copy:", "c"), ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a"),
         ] {
             edit.addItem(withTitle: title, action: NSSelectorFromString(selector), keyEquivalent: key)
         }
@@ -65,16 +86,53 @@ final class StatusMenuController: NSObject {
     private let popover = NSPopover()
     private var lastSymbol: String?
 
-    init(model: ForgeClipAppModel) {
+    private(set) var mode: MenuBarMode = .minimal
+    var isVisible: Bool { item.isVisible }
+    init(model: ForgeClipAppModel, mode: MenuBarMode = .minimal) {
         self.model = model
         super.init()
+        model.menuIsOpen = { [weak self] in self?.isShown == true }
         item.button?.target = self
-        item.button?.action = #selector(toggle)
+        item.button?.action = #selector(statusClick)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         popover.behavior = .transient
         popover.animates = false
         model.dismissMenu = { [weak self] in self?.close() }
         model.monitoringDidChange = { [weak self] in self?.updateIcon() }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(refreshShortcutLabels), name: .forgeClipShortcutChanged, object: nil)
+        apply(mode)
         updateIcon()
+    }
+
+    @objc private func refreshShortcutLabels() {
+        close()
+        popover.contentViewController = nil
+    }
+
+    func apply(_ preferred: MenuBarMode) {
+        let next: MenuBarMode = model.runner == nil ? .standard : preferred
+        guard mode != next else { return }
+        close()
+        popover.contentViewController = nil
+        mode = next
+        setVisible(next != .hidden)
+        lastSymbol = nil
+        updateIcon()
+    }
+
+    @objc private func statusClick() {
+        let event = NSApp.currentEvent
+        let secondary = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+        handleClick(secondary: secondary)
+    }
+
+    func handleClick(secondary: Bool) {
+        switch mode.action(secondary: secondary) {
+        case .capture: model.runCaptureAction(.region)
+        case .menu: toggle()
+        case .none: break
+        }
     }
 
     private func updateIcon() {
@@ -89,9 +147,10 @@ final class StatusMenuController: NSObject {
         }
         guard symbol != lastSymbol else { return }
         lastSymbol = symbol
-        item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
+        item.button?.image =
+            NSImage(systemSymbolName: symbol, accessibilityDescription: description)
             ?? NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: description)
-        item.button?.toolTip = description
+        item.button?.toolTip = mode == .minimal ? description + " · 左键截图，右键打开菜单" : description
     }
 
     func setVisible(_ visible: Bool) {
@@ -102,16 +161,20 @@ final class StatusMenuController: NSObject {
 
     var isShown: Bool { popover.isShown }
 
-    @objc func toggle() {
-        if isShown { close(); return }
+    func toggle() {
+        guard mode != .hidden else { return }
+        if isShown {
+            close()
+            return
+        }
         guard let button = item.button, button.window != nil else { return }
+        if mode == .standard { model.historyMenuModel?.refreshQuickItems() }
         if popover.contentViewController == nil {
-            let host = NSHostingController(rootView: MenuBarContentView(model: model))
+            let host = NSHostingController(rootView: MenuBarContentView(model: model, mode: mode))
             host.sizingOptions = []
             popover.contentViewController = host
         }
-        let available = button.window?.screen?.visibleFrame.height ?? 720
-        let height = model.runner == nil ? 138 : min(655, available - 24)
+        let height: CGFloat = model.runner == nil ? 138 : (mode == .minimal ? 271 : 318)
         popover.contentSize = NSSize(width: ForgeClipMetrics.menuWidth, height: height)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }

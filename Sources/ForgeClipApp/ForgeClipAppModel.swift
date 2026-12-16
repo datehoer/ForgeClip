@@ -57,6 +57,15 @@ final class ForgeClipAppModel: ObservableObject {
         monitoringDidChange?()
     }
 
+    var menuIsOpen: () -> Bool = { false }
+
+    var canRestartForUpdate: Bool {
+        runner?.status.isRunning == true && capture?.canRestartForUpdate == true
+            && !menuIsOpen() && historyPanelModel?.isPresented != true
+            && ScreenPermissionGuide.shared.panel == nil && NSApp.modalWindow == nil
+            && !NSApp.windows.contains { settingsWindowController.isSettingsWindow($0) && ($0.isVisible || $0.isMiniaturized) }
+    }
+
     func quit() {
         NSApplication.shared.terminate(nil)
     }

@@ -12,7 +12,7 @@ The supplied design system is stored at [designs/ForgeClip-Design-System](design
 
 ## Local App Bundle
 
-Build the unsigned local app bundle (native architecture, Release by default):
+Build the signed local app bundle (native architecture, Release by default):
 
 ```bash
 scripts/build-app-bundle.sh
@@ -30,7 +30,7 @@ Run it from Finder or Terminal:
 open .build/app/ForgeClip.app
 ```
 
-Install it into the user Applications folder so Launchpad can discover it:
+Install without launching the app or interrupting a running copy. The installer updates an existing Applications copy, preferring /Applications when writable for new installs. Quit the old version and open the installed copy to switch versions.
 
 ```bash
 ./script/build_and_run.sh --install
@@ -44,11 +44,41 @@ CONFIGURATION=debug scripts/build-app-bundle.sh
 OUTPUT_DIR=.local/package-test scripts/build-app-bundle.sh
 ```
 
-The bundle is intended for local development and validation. It is not signed, notarized, or packaged for distribution.
+Local builds use the Apple Development identity in your login keychain. If multiple identities are available, set `FORGECLIP_SIGNING_IDENTITY` to the desired certificate fingerprint from `security find-identity -v -p codesigning`. The first successful signature saves the designated requirement under `.local/signing`. Updates must satisfy that requirement. A missing or incompatible identity stops packaging before replacing the previous build. This local development build is not notarized for public distribution.
+
+For consistent screen capture permissions, keep using the installed app with the same bundle ID and signing identity. Moving from an ad hoc build may require a one-time grant. macOS may independently ask for confirmation again.
+
+### 从本机自动发布
+
+在维护者的 Apple Silicon Mac 上，运行一次 `scripts/install-publisher.sh` 安装仓库级 Git 钩子。需要 Xcode、已登录且可写入此仓库的 GitHub CLI，以及本机已验证的开发签名。私钥保留在钥匙串。安装脚本会保留已有的非 ForgeClip 钩子。
+
+- 本机通过 Git 成功推送 `main` 后，发布脚本会核对推送记录和 GitHub 分支头。拉取、其他分支和单纯修改文档或测试不会发布。仅从其他设备或网页合并的变更不会触发本机签名。
+- 发布脚本在临时目录中从该提交构建，运行测试并验证压缩包内的签名。应用代码或打包资源更新时自动递增补丁版本。需要指定更高版本时修改 `Packaging/VERSION`。可在 `docs/releases/<版本号>.md` 中提供更新说明。
+- 发布的稳定版包含 Apple Silicon 安装包和 SHA256 校验文件。发布失败会重试两次。日志在 `.local/release-publisher/publish.log`，可运行 `/usr/bin/python3 scripts/publish.py "$PWD"` 重新检查。已发布的版本不会覆盖。
+- 发布器副本保存在本仓库的 `.git/hooks`。修改发布器后重新运行安装脚本。要禁用自动发布，可移走该安装脚本创建的 `reference-transaction` 钩子。
+
+### 自动更新
+
+安装在「应用程序」中的 ForgeClip 启动后会检查 [GitHub Releases](https://github.com/datehoer/ForgeClip/releases)，随后每 6 小时检查一次。只请求公开的发布信息和安装包，不发送剪贴板、截图或历史记录。网络失败时 1 小时后重试。退出应用后没有常驻更新服务。
+
+- 正式版本使用三段数字，例如 `v0.2.6`，附件命名为 `ForgeClip-0.2.6-arm64.zip`。压缩包顶层为 `ForgeClip.app`。草稿、预发布、其他架构和旧版本会跳过。
+- 本地开发可在仓库执行 `mkdir -p .local && touch .local/automatic-updates`。之后通过 `scripts/build-app-bundle.sh` 构建默认 Release 版本时，会将签名包送入本机更新目录。移除这个标记即可停止本地投递。指定自定义输出目录的构建默认不投递。每次发布都要提高版本号。
+- 应用每分钟检查本机专用更新目录 `~/Library/Application Support/ForgeClip/Updates`，验证签名、应用标识与版本。暂停监听、正在截图或保存、仍有贴图、菜单、历史面板或设置窗口时会延后。空闲时原子替换并在后台重新启动。启动请求失败时换回原版本。已安装的旧包会自动从更新目录移除。
+
+
+## 菜单栏模式
+
+在「设置 → 通用 → 菜单栏模式」切换，选择立即生效并保存。旧版已隐藏图标的用户会保留隐藏偏好。
+
+- **极简（默认）**　左键直接框选截图。右键或按住 Control 点按可打开工具菜单，不展示剪贴板内容。
+- **标准**　点按图标可以截图、贴图，或直接粘贴最近三条复制记录。搜索、分类和管理记录请打开历史中心。
+- **隐藏**　不显示常驻图标。用历史快捷键打开历史面板，再通过「设置」切换模式。清除历史快捷键时会自动恢复极简图标。
+
+三种模式共用已配置的全局快捷键，默认 ⌘⌥⇧A 区域截图，⌘⇧V 打开历史。更改菜单栏模式不会重置快捷键。
 
 ## 截图与贴图
 
-在菜单栏点击「截图」，或按 ⌘⌥⇧A。首次截图需要用户在 macOS 授予屏幕录制权限。拖动框选，点按独立窗口，F 选当前屏幕，D 恢复上次选区。回车复制，⌘S 保存，⇧⌘S 同时保存与复制，T 贴到桌面，Esc 取消。可在「设置 → 截图」自定义全局键、双击动作、保存格式和目录。
+极简模式点按菜单栏图标，或按 ⌘⌥⇧A。缺少录屏权限时，屏幕底部会显示引导。点「打开系统设置」后，打开 ForgeClip 的开关。若列表里没有它，可将引导条里的 ForgeClip.app 拖到列表，或点「＋」添加。按系统提示退出并重新打开应用，再次发起截图。拖动框选，点按独立窗口，F 选当前屏幕，D 恢复上次选区。回车复制，⌘S 保存，⇧⌘S 同时保存与复制，T 贴到桌面，Esc 取消。可在「设置 → 截图」自定义全局键、双击动作、保存格式和目录。
 
 贴图不激活应用。滚轮或捏合缩放，按住 ⌥ 滚动调透明度，双击关闭，右键重新标注、复制或保存。⌘⇧V 打开历史，选择图片后点击「贴到桌面」。贴图窗口和历史置顶是两项独立操作。
 

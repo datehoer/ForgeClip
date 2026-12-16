@@ -32,7 +32,8 @@ struct AppBundlePackagingTests {
             environment: [
                 "OUTPUT_DIR": outputDirectory.path,
                 "BIN_PATH": fixtureBinPath.path,
-                "SKIP_BUILD": "1"
+                "SKIP_BUILD": "1",
+                "FORGECLIP_PACKAGING_FIXTURE": "1"
             ]
         )
 
@@ -51,6 +52,26 @@ struct AppBundlePackagingTests {
         #expect(infoPlist["CFBundleName"] as? String == "ForgeClip")
         #expect(infoPlist["CFBundlePackageType"] as? String == "APPL")
         #expect(infoPlist["LSBackgroundOnly"] as? Bool == true)
+
+        // A failed update must leave the known-good bundle intact.
+        let marker = appPath.appending(path: "keep-on-failure")
+        try Data().write(to: marker)
+        let refused = try run(
+            script,
+            currentDirectory: packageRoot,
+            environment: [
+                "OUTPUT_DIR": outputDirectory.path,
+                "BIN_PATH": fixtureBinPath.path,
+                "SKIP_BUILD": "1",
+                "FORGECLIP_PACKAGING_FIXTURE": "0",
+                "FORGECLIP_SIGNING_IDENTITY": "-"
+            ]
+        )
+        #expect(refused.exitCode == 2)
+        #expect(refused.stderr.contains("Refusing ad hoc signing"))
+        #expect(FileManager.default.fileExists(atPath: marker.path))
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: outputDirectory.path)
+        #expect(!remaining.contains { $0.hasPrefix(".forgeclip-build.") })
     }
 
     private func writeExecutableFixture(to url: URL) throws {

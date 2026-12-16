@@ -26,11 +26,16 @@ enum CaptureCommand: String, CaseIterable {
 
 struct CaptureShortcutRecorder: View {
     let name: KeyboardShortcuts.Name
+    var onShortcutChange: (() -> Void)? = nil
     @State private var conflict = false
     var body: some View {
         KeyboardShortcuts.Recorder("", name: name) { value in
-            if name == .showHistoryPanel && value == nil {
-                UserDefaults.standard.set(true, forKey: "forgeclip.menu.visible")
+            defer {
+                if name == .showHistoryPanel {
+                    _ = MenuBarMode.resolve(in: .standard, hasHistoryShortcut: name.shortcut != nil)
+                }
+                onShortcutChange?()
+                NotificationCenter.default.post(name: .forgeClipShortcutChanged, object: nil)
             }
             guard let value else { return }
             let others = CaptureCommand.allCases.map(\.name) + [.showHistoryPanel]
@@ -40,37 +45,6 @@ struct CaptureShortcutRecorder: View {
             }
         }
         .alert("与其他 ForgeClip 操作重复，请换一个组合键", isPresented: $conflict) { Button("好") {} }
-    }
-}
-
-struct CaptureMenuBar: View {
-    let model: ForgeClipAppModel
-    var body: some View {
-        HStack(spacing: 8) {
-            Button {
-                model.runCaptureAction(.region)
-            } label: {
-                Label("截图", systemImage: "viewfinder")
-            }
-            .buttonStyle(.borderedProminent)
-            .help("拖动选区，点按窗口，F 全屏，D 上次选区")
-            Button("上次区域") { model.runCaptureAction(.previous) }
-            Button("贴图") { model.runCaptureAction(.pasteImage) }
-                .help("将剪贴板中的图片贴在桌面上")
-            Spacer(minLength: 0)
-            Menu {
-                ForEach(CaptureCommand.allCases, id: \.self) { command in
-                    Button(command.rawValue) { model.runCaptureAction(command) }
-                }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .accessibilityLabel("更多截图与贴图操作")
-        }
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
     }
 }
 
@@ -135,12 +109,8 @@ struct CaptureSettings: View {
             Divider()
             Text("贴图可拖动、滚轮缩放，按住 ⌥ 滚动调整透明度。右键操作，双击关闭。关闭贴图不会删除历史。").foregroundStyle(.secondary)
             Text("首次截图需要屏幕录制权限。截图只在本机处理，文字敏感检测不会检查图像中的内容。请先遮盖敏感信息，再确认截图。").foregroundStyle(.secondary)
-            Button("打开系统屏幕录制设置") {
-                if let url = URL(
-                    string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
-                {
-                    NSWorkspace.shared.open(url)
-                }
+            Button("打开屏幕录制设置与拖拽引导") {
+                ScreenPermissionGuide.shared.openSettings()
             }
         }
     }

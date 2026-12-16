@@ -129,6 +129,10 @@ public final class ClipService {
         return .accepted(item)
     }
 
+    public func latestCopies(limit: Int) throws -> [ClipItem] {
+        try store.latestCopies(limit: limit)
+    }
+
     public func recent(limit: Int) throws -> [ClipItem] {
         try recent(limit: limit, offset: 0)
     }
