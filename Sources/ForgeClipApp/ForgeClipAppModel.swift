@@ -129,8 +129,18 @@ final class ForgeClipAppModel: ObservableObject {
         hotkeyTasks.forEach { $0.cancel() }
         hotkeyTasks = CaptureCommand.allCases.map { command in
             Task { [weak self] in
-                for await event in KeyboardShortcuts.events(for: command.name) where event == .keyUp {
-                    self?.runCaptureAction(command)
+                // Freeze on the first press, without recapturing during key repeat.
+                let onPress = [.region, .previous, .display, .window].contains(command)
+                var held = false
+                for await event in KeyboardShortcuts.events(for: command.name) {
+                    switch event {
+                    case .keyDown:
+                        if onPress && !held { self?.runCaptureAction(command) }
+                        held = true
+                    case .keyUp:
+                        held = false
+                        if !onPress { self?.runCaptureAction(command) }
+                    }
                 }
             }
         }

@@ -112,15 +112,36 @@ final class CaptureCoordinator: NSObject {
             return
         }
         let selected = mode == .full ? local : (mode == .previous ? previous : nil)
-        let editor = CaptureEditor(
-            liveSize: local.size, scale: screen.backingScaleFactor,
-            selected: selected, previous: previous, windows: hits)
-        editor.choseWindow = { [weak self] id in self?.chooseWindow(id, on: screen) }
-        editor.frameRequested = { [weak self, weak editor] rect in
-            guard let self, let editor else { return }
-            self.fetchRegion(rect, display: displayID, screen: screen, editor: editor)
+        let ticket = beginRequest()
+        request = Task { [weak self] in
+            guard let self, generation == ticket else { return }
+            do {
+                // Take one cursor-free frame before presenting any dimming, outlines or controls.
+                let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+                guard generation == ticket else { return }
+                guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
+                    fail(ticket)
+                    return
+                }
+                let pid = ProcessInfo.processInfo.processIdentifier
+                let ownWindows = content.windows.filter { $0.owningApplication?.processID == pid }
+                let filter = SCContentFilter(display: display, excludingWindows: ownWindows)
+                let config = Self.displayConfiguration(size: local.size, scale: screen.backingScaleFactor)
+                let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+                guard generation == ticket else { return }
+
+                let frame = CaptureFrame(image: image, size: local.size)
+                let editor = CaptureEditor(snapshot: frame, selected: selected, previous: previous, windows: hits)
+                var owners: [CGWindowID: SourceApplication] = [:]
+                for window in content.windows {
+                    if let owner = window.owningApplication {
+                        owners[window.windowID] = SourceApplication(
+                            name: owner.applicationName, bundleID: owner.bundleIdentifier)
+                    }
+                }
+                present(editor, on: screen, global: screenFrame, remember: lastKey, archive: true, owners: owners)
+            } catch { fail(ticket) }
         }
-        present(editor, on: screen, global: screenFrame, remember: lastKey, archive: true)
     }
 
     private func beginRequest() -> Int {
@@ -131,10 +152,6 @@ final class CaptureCoordinator: NSObject {
     }
 
     private func chooseWindow(_ id: CGWindowID, on screen: NSScreen) {
-        let old = panel
-        panel = nil
-        old?.orderOut(nil)
-        old?.contentView = nil
         let ticket = beginRequest()
         request = Task { [weak self] in
             guard let self else { return }
@@ -150,59 +167,12 @@ final class CaptureCoordinator: NSObject {
         }
     }
 
-    static func regionConfiguration(_ rect: CGRect, displayHeight: CGFloat, scale: CGFloat) -> SCStreamConfiguration
-    {
+    static func displayConfiguration(size: CGSize, scale: CGFloat) -> SCStreamConfiguration {
         let config = SCStreamConfiguration()
-        // AppKit uses a bottom-left origin. ScreenCaptureKit uses display-local, top-left points.
-        config.sourceRect = CGRect(
-            x: rect.minX, y: displayHeight - rect.maxY, width: rect.width, height: rect.height)
-        config.width = max(1, Int((rect.width * scale).rounded()))
-        config.height = max(1, Int((rect.height * scale).rounded()))
+        config.width = max(1, Int((size.width * scale).rounded()))
+        config.height = max(1, Int((size.height * scale).rounded()))
         config.showsCursor = false
         return config
-    }
-
-    private func fetchRegion(_ rect: CGRect, display id: CGDirectDisplayID, screen: NSScreen, editor: CaptureEditor)
-    {
-        let ticket = beginRequest()
-        request = Task { [weak self, weak editor] in
-            guard let self else { return }
-            do {
-                // Coalesce keyboard repeats. A held arrow should not build a queue of screenshots.
-                try await Task.sleep(for: .milliseconds(16))
-                let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-                guard generation == ticket, let editor else { return }
-                let mine = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-                guard let display = content.displays.first(where: { $0.displayID == id }),
-                    let panelID = panel?.windowNumber
-                else {
-                    fail(ticket)
-                    return
-                }
-                let filter: SCContentFilter
-                if !mine.isEmpty {
-                    filter = SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: [])
-                } else {
-                    // Background agents may be absent from the application list.
-                    let ownWindows = content.windows.filter {
-                        Int($0.windowID) == panelID
-                            || $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
-                    }
-                    guard ownWindows.contains(where: { Int($0.windowID) == panelID }) else {
-                        fail(ticket)
-                        return
-                    }
-                    filter = SCContentFilter(display: display, excludingWindows: ownWindows)
-                }
-                let config = Self.regionConfiguration(
-                    rect, displayHeight: screen.frame.height, scale: screen.backingScaleFactor)
-                let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-                guard generation == ticket, panel?.editor === editor else { return }
-                deadline?.cancel()
-                deadline = nil
-                editor.receive(CaptureFrame(image: image, size: rect.size, origin: rect.origin))
-            } catch { fail(ticket) }
-        }
     }
 
     private func expireDelayedRequest(_ ticket: Int) {
@@ -289,7 +259,8 @@ final class CaptureCoordinator: NSObject {
     }
 
     private func present(
-        _ editor: CaptureEditor, on screen: NSScreen, global: CGRect, remember: String?, archive: Bool
+        _ editor: CaptureEditor, on screen: NSScreen, global: CGRect, remember: String?, archive: Bool,
+        owners: [CGWindowID: SourceApplication] = [:]
     ) {
         guard requester == NSWorkspace.shared.frontmostApplication?.processIdentifier else {
             cancel()
@@ -311,11 +282,12 @@ final class CaptureCoordinator: NSObject {
         p.backgroundColor = NSColor.black.withAlphaComponent(0.01)
         editor.cancelled = { [weak self] in self?.cancel() }
         editor.completed = { [weak self, weak editor] rect, marks, action in
-            guard let self, let frame = editor?.snapshot else { return }
+            guard let self, let editor else { return }
+            let selectedSource = editor.selectedWindowID.flatMap { owners[$0] } ?? source
             if let remember { UserDefaults.standard.set(NSStringFromRect(rect), forKey: remember) }
             cancel()
             output.submit(
-                frame, rect: rect, marks: marks, action: action, source: source,
+                editor.snapshot, rect: rect, marks: marks, action: action, source: selectedSource,
                 position: CGPoint(x: global.minX + rect.midX, y: global.minY + rect.midY),
                 archive: archive && !excluded)
         }
@@ -326,7 +298,6 @@ final class CaptureCoordinator: NSObject {
         p.orderFrontRegardless()
         p.makeKey()
         p.makeFirstResponder(editor)
-        editor.requestSelectionIfNeeded()
     }
 }
 

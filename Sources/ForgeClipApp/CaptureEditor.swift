@@ -19,14 +19,9 @@ final class CapturePanel: NSPanel {
 
 @MainActor
 final class CaptureEditor: NSView, NSTextFieldDelegate {
-    private(set) var snapshot: CaptureFrame?
+    let snapshot: CaptureFrame
     private let canvas: CGRect
     private let scale: CGFloat
-    private let live: Bool
-    private let pixels = CALayer()
-    private var requested: CGRect?
-    private var queued: CaptureOutput?
-    var frameRequested: ((CGRect) -> Void)?
     private let previous: CGRect?
     private let windows: [(CGRect, CGWindowID)]
     private let toolbar = NSStackView()
@@ -45,7 +40,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     private var marks = [CaptureMark]()
     private var redo = [CaptureMark]()
     private var draft: CaptureMark?
-    private var hover: CGRect?
+    private(set) var hover: CGRect?
     private var origin = CGPoint.zero
     private var dragRect = CGRect.zero
     private var drag: Drag?
@@ -57,12 +52,11 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     private(set) var selection: CGRect?
     var completed: ((CGRect, [CaptureMark], CaptureOutput) -> Void)?
     var cancelled: (() -> Void)?
-    var choseWindow: ((CGWindowID) -> Void)?
+    private(set) var selectedWindowID: CGWindowID?
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     init(snapshot: CaptureFrame, selected: CGRect?, previous: CGRect?, windows: [(CGRect, CGWindowID)]) {
-        self.live = false
         self.canvas = snapshot.bounds
         self.scale = snapshot.scale
         self.snapshot = snapshot
@@ -74,73 +68,25 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         updateToolbar()
     }
 
-    init(liveSize: CGSize, scale: CGFloat, selected: CGRect?, previous: CGRect?, windows: [(CGRect, CGWindowID)]) {
-        self.live = true
-        self.canvas = CGRect(origin: .zero, size: liveSize)
-        self.scale = scale
-        self.selection = selected
-        self.previous = previous
-        self.windows = windows
-        super.init(frame: CGRect(origin: .zero, size: liveSize))
-        makeToolbar()
-        updateToolbar()
-    }
-
     required init?(coder: NSCoder) { fatalError() }
 
-    private func display(_ image: CGImage?, in rect: CGRect) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        pixels.frame = rect
-        pixels.contents = image
-        CATransaction.commit()
-    }
-
-    private func clearRegion() {
-        guard live else { return }
-        queued = nil
-        requested = nil
-        snapshot = nil
-        display(nil, in: .zero)
-    }
-
-    func requestSelectionIfNeeded() {
-        guard live, let rect = selection, !rect.isEmpty, rect != snapshot?.bounds, rect != requested else { return }
-        clearRegion()
-        requested = rect
-        frameRequested?(rect)
-    }
-
-    func receive(_ frame: CaptureFrame) {
-        guard live, requested == frame.bounds, selection == frame.bounds else { return }
-        requested = nil
-        snapshot = frame
-        display(frame.image, in: frame.bounds)
-        for i in marks.indices where marks[i].tool == .mosaic {
-            marks[i].tile = frame.mosaic(marks[i].rect, block: 6 + marks[i].width * 2)
-        }
-        needsDisplay = true
-        if let pending = queued {
-            queued = nil
-            finish(pending)
-        }
-    }
-
-    /// During selection only transparent controls cover the live desktop.
-    /// Once captured, keep just the selected pixels on a separate layer.
+    // Keep one immutable background layer. The overlay never becomes part of the output.
     func install(in panel: CapturePanel, imageRect: CGRect) {
         let size = panel.frame.size
         let root = NSView(frame: CGRect(origin: .zero, size: size))
         root.wantsLayer = true
+        let pixels = CALayer()
+        pixels.frame = imageRect
+        pixels.contents = snapshot.image
         pixels.contentsGravity = .resize
         root.layer?.addSublayer(pixels)
-        if let snapshot { display(snapshot.image, in: imageRect) }
         frame = root.bounds
         setBoundsOrigin(CGPoint(x: -imageRect.minX, y: -imageRect.minY))
         wantsLayer = true
         root.addSubview(self)
         panel.contentView = root
         panel.editor = self
+        updateHover(at: convert(panel.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil))
         updateToolbar()
     }
 
@@ -212,7 +158,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         b.setAccessibilityLabel(label)
         b.isBordered = false
         b.refusesFirstResponder = true
-        let side: CGFloat = live ? max(20, min(32, floor((canvas.width - 170) / 14))) : 32
+        let side: CGFloat = max(20, min(32, floor((canvas.width - 170) / 14)))
         b.widthAnchor.constraint(equalToConstant: primary ? 67 : side).isActive = true
         b.heightAnchor.constraint(equalToConstant: primary ? 30 : 32).isActive = true
         toolbar.addArrangedSubview(b)
@@ -290,7 +236,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     @objc private func redoMark() {
         if let mark = redo.popLast() {
             var restored = mark
-            if restored.tool == .mosaic { restored.tile = snapshot?.mosaic(mark.rect, block: 6 + mark.width * 2) }
+            if restored.tool == .mosaic { restored.tile = snapshot.mosaic(mark.rect, block: 6 + mark.width * 2) }
             marks.append(restored)
             updateToolbar()
         }
@@ -312,11 +258,6 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     private func finish(_ action: CaptureOutput) {
         commitText()
         guard let selection, !selection.isEmpty else { return }
-        if live, snapshot?.bounds != selection {
-            requestSelectionIfNeeded()
-            queued = action
-            return
-        }
         completed?(selection, marks, action)
     }
 
@@ -375,9 +316,12 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        updateHover(at: convert(event.locationInWindow, from: nil))
+    }
+
+    func updateHover(at point: CGPoint) {
         guard selection == nil, drag == nil else { return }
-        let p = point(event)
-        let next = windows.first { $0.0.contains(p) }?.0
+        let next = windows.first { $0.0.contains(point) }?.0
         if next != hover {
             hover = next
             needsDisplay = true
@@ -421,7 +365,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         } else {
             guard bounds == canvas || canvas.contains(convert(event.locationInWindow, from: nil)) else { return }
             drag = .new
-            clearRegion()
+            selectedWindowID = nil
             hover = nil
         }
         updateToolbar()
@@ -451,9 +395,6 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
             }
         case nil: return
         }
-        if live, let prior = snapshot?.bounds ?? requested, selection != prior {
-            clearRegion()
-        }
         if let draft, let old {
             setNeedsDisplay(old.union(draft.rect).insetBy(dx: -48, dy: -48))
         } else {
@@ -466,7 +407,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         mouseDragged(with: event)
         drag = nil
         if case .mark = action, var mark = draft {
-            if mark.tool == .mosaic { mark.tile = snapshot?.mosaic(mark.rect, block: 6 + width * 2) }
+            if mark.tool == .mosaic { mark.tile = snapshot.mosaic(mark.rect, block: 6 + width * 2) }
             if !mark.rect.isEmpty || mark.tool == .line || mark.tool == .arrow {
                 marks.append(mark)
                 redo.removeAll()
@@ -475,11 +416,11 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         } else if let r = selection, r.width < 2 || r.height < 2 {
             selection = windows.isEmpty && canvas != bounds ? canvas : nil
             if case .new = action, let win = windows.first(where: { $0.0.contains(origin) }) {
-                choseWindow?(win.1)
-                return
+                // Clicking crops the highlighted portion of this same desktop frame.
+                selection = win.0.intersection(canvas)
+                selectedWindowID = win.1
             }
         }
-        requestSelectionIfNeeded()
         updateToolbar()
     }
 
@@ -513,8 +454,14 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
             return
         }
         switch key {
-        case "D": if let previous { selection = previous.intersection(canvas) }
-        case "F": selection = canvas
+        case "D":
+            if let previous {
+                selectedWindowID = nil
+                selection = previous.intersection(canvas)
+            }
+        case "F":
+            selectedWindowID = nil
+            selection = canvas
         case "T": finish(.pin)
         case "Q": clearMarks()
         default:
@@ -529,7 +476,6 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
                 selection = CaptureGeometry.moved(r, dx: dx, dy: dy, inside: canvas)
             }
         }
-        requestSelectionIfNeeded()
         updateToolbar()
     }
 
@@ -537,15 +483,15 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         guard let c = NSGraphicsContext.current?.cgContext else { return }
         c.interpolationQuality = .none
         let region = selection ?? hover
-        if selection != nil || !live {
-            c.saveGState()
-            c.addRect(bounds)
-            if let region { c.addRect(region) }
-            c.clip(using: .evenOdd)
-            c.setFillColor(CGColor(srgbRed: 0.04, green: 0.07, blue: 0.10, alpha: live ? 0.29 : 0.54))
-            c.fill(bounds)
-            c.restoreGState()
-        }
+        c.saveGState()
+        c.addRect(bounds)
+        if let region { c.addRect(region) }
+        c.clip(using: .evenOdd)
+        c.setFillColor(
+            CGColor(
+                srgbRed: 0.04, green: 0.07, blue: 0.10, alpha: region == nil ? 0.18 : 0.50))
+        c.fill(bounds)
+        c.restoreGState()
         if let r = region, !r.isEmpty {
             c.saveGState()
             c.clip(to: r)
@@ -553,13 +499,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
             draft?.draw(c)
             for mark in marks where mark.tool == .redact { mark.draw(c) }
             c.restoreGState()
-            let accent = CaptureButton.accent
-            c.setLineWidth(1)
-            c.setStrokeColor(NSColor.white.withAlphaComponent(0.77).cgColor)
-            c.stroke(r.insetBy(dx: -1.5, dy: -1.5))
-            c.setStrokeColor(accent.cgColor)
-            c.setLineWidth(1.5)
-            c.stroke(r)
+            drawOutline(r, in: c, targetingWindow: selection == nil)
             if selection != nil {
                 if drag == nil && r.width > 16 && r.height > 16 {
                     for p in corners(r) {
@@ -584,6 +524,31 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
                 : "拖动框选    ·    点按窗口    ·    F  全屏    ·    D  上次选区    ·    Esc  取消"
             badge(label, at: CGPoint(x: bounds.midX, y: bounds.minY + 44), centered: true)
         }
+    }
+
+    private func drawOutline(_ rect: CGRect, in context: CGContext, targetingWindow: Bool) {
+        // Draw inside the window so all four edges stay visible even when it fills the display.
+        let thickness = min(targetingWindow ? 3.0 : 2.0, min(rect.width, rect.height) / 2)
+        guard thickness > 0 else { return }
+        let edge = rect.insetBy(dx: thickness / 2, dy: thickness / 2)
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.setStrokeColor(CGColor(gray: 0.025, alpha: 0.85))
+        context.stroke(edge, width: thickness + 2)
+        context.setStrokeColor(CGColor(srgbRed: 0, green: 0.85, blue: 1, alpha: 1))
+        context.stroke(edge, width: thickness)
+        guard targetingWindow, min(rect.width, rect.height) >= 36 else { return }
+        let length = min(19, min(edge.width, edge.height) / 4)
+        context.setStrokeColor(CGColor(gray: 1, alpha: 1))
+        context.setLineWidth(thickness)
+        for corner in corners(edge).prefix(4) {
+            let dx = corner.x == edge.minX ? length : -length
+            let dy = corner.y == edge.minY ? length : -length
+            context.move(to: CGPoint(x: corner.x + dx, y: corner.y))
+            context.addLine(to: corner)
+            context.addLine(to: CGPoint(x: corner.x, y: corner.y + dy))
+        }
+        context.strokePath()
     }
 
     private func badge(_ label: String, at p: CGPoint, centered: Bool = false) {

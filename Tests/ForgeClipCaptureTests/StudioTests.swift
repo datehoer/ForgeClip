@@ -118,7 +118,8 @@ struct StudioTests {
             contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         defer { window.orderOut(nil) }
         let editor = CaptureEditor(
-            liveSize: rect.size, scale: 2, selected: CGRect(x: 90, y: 110, width: 680, height: 226), previous: nil,
+            snapshot: try sample(1720, 840), selected: CGRect(x: 90, y: 110, width: 680, height: 226),
+            previous: nil,
             windows: [])
         editor.install(in: window, imageRect: rect)
         let bar = try #require(editor.subviews.compactMap { $0 as? NSStackView }.first)
