@@ -24,7 +24,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window === candidate
     }
 
-    private func makeWindow(model: SettingsEditorModel, databasePath: String) -> NSWindow {
+    // Fetch the current WindowServer ID at capture time; it may change after a reopen.
+    var captureWindowID: CGWindowID? {
+        guard let window, window.isVisible, !window.isMiniaturized, window.windowNumber > 0 else { return nil }
+        return CGWindowID(exactly: window.windowNumber)
+    }
+
+    func makeWindow(model: SettingsEditorModel, databasePath: String) -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: ForgeClipMetrics.settingsWidth, height: 540),
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView, .resizable],

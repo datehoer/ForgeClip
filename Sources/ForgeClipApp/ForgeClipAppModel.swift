@@ -27,10 +27,10 @@ final class ForgeClipAppModel: ObservableObject {
         dismissMenu?()
         if historyPanelModel?.isPresented == true { historyPanelController?.hide() }
         switch action {
-        case .region: capture.start(.area)
-        case .window: capture.start(.window)
-        case .display: capture.start(.full)
-        case .previous: capture.start(.previous)
+        case .region: capture.start(.area, settingsWindowID: settingsWindowController.captureWindowID)
+        case .window: capture.start(.window, settingsWindowID: settingsWindowController.captureWindowID)
+        case .display: capture.start(.full, settingsWindowID: settingsWindowController.captureWindowID)
+        case .previous: capture.start(.previous, settingsWindowID: settingsWindowController.captureWindowID)
         case .pasteImage: capture.pinClipboard()
         case .visibility: capture.output.pins.toggle()
         case .close: capture.output.pins.closeAll()

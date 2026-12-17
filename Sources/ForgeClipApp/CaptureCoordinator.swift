@@ -5,6 +5,22 @@ import ForgeClipCore
 
 enum CaptureMode { case area, window, full, previous }
 
+/// Use the same exception for WindowServer hit testing and ScreenCaptureKit pixels.
+/// Only the actual settings window qualifies, regardless of its floating level.
+struct CaptureWindowPolicy {
+    let settingsWindowID: CGWindowID?
+    private let ownPID = ProcessInfo.processInfo.processIdentifier
+
+    func excludesFromImage(id: CGWindowID, owner: pid_t?) -> Bool {
+        owner == ownPID && id != settingsWindowID
+    }
+
+    func canSelect(id: CGWindowID, owner: pid_t, layer: Int) -> Bool {
+        if owner == ownPID { return id == settingsWindowID }
+        return layer == 0
+    }
+}
+
 @MainActor
 final class CaptureCoordinator: NSObject {
     let output: CaptureOutputPipeline
@@ -65,7 +81,7 @@ final class CaptureCoordinator: NSObject {
         NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main
     }
 
-    func start(_ mode: CaptureMode) {
+    func start(_ mode: CaptureMode, settingsWindowID: CGWindowID?) {
         guard !output.busy else {
             output.notice.show("上一张图片正在处理")
             return
@@ -87,15 +103,16 @@ final class CaptureCoordinator: NSObject {
         excluded = SettingsAppExclusionChecker(settingsService: output.settings).isExcluded(source)
 
         // WindowServer returns the front-to-back hit list without reading any pixels.
+        let policy = CaptureWindowPolicy(settingsWindowID: settingsWindowID)
         let top = NSScreen.screens.first?.frame.maxY ?? screenFrame.maxY
         let rows =
             CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] ?? []
         let hits = rows.compactMap { row -> (CGRect, CGWindowID)? in
-            guard (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
-                (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
-                    != ProcessInfo.processInfo.processIdentifier,
+            guard let layer = row[kCGWindowLayer as String] as? NSNumber,
+                let owner = row[kCGWindowOwnerPID as String] as? NSNumber,
                 let id = row[kCGWindowNumber as String] as? NSNumber,
+                policy.canSelect(id: id.uint32Value, owner: owner.int32Value, layer: layer.intValue),
                 let raw = row[kCGWindowBounds as String] as? NSDictionary,
                 let box = CGRect(dictionaryRepresentation: raw), box.width > 4, box.height > 4
             else { return nil }
@@ -123,9 +140,10 @@ final class CaptureCoordinator: NSObject {
                     fail(ticket)
                     return
                 }
-                let pid = ProcessInfo.processInfo.processIdentifier
-                let ownWindows = content.windows.filter { $0.owningApplication?.processID == pid }
-                let filter = SCContentFilter(display: display, excludingWindows: ownWindows)
+                let excludedWindows = content.windows.filter {
+                    policy.excludesFromImage(id: $0.windowID, owner: $0.owningApplication?.processID)
+                }
+                let filter = SCContentFilter(display: display, excludingWindows: excludedWindows)
                 let config = Self.displayConfiguration(size: local.size, scale: screen.backingScaleFactor)
                 let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
                 guard generation == ticket else { return }
