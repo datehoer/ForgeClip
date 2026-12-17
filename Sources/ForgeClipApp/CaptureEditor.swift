@@ -52,7 +52,12 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     private(set) var selection: CGRect?
     var completed: ((CGRect, [CaptureMark], CaptureOutput) -> Void)?
     var cancelled: (() -> Void)?
-    private(set) var selectedWindowID: CGWindowID?
+    var selectedWindowID: CGWindowID? {
+        guard let selection, !selection.isEmpty,
+              let front = windows.first(where: { !$0.0.intersection(selection).isEmpty }),
+              front.0.contains(selection) else { return nil }
+        return front.1
+    }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -365,7 +370,6 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         } else {
             guard bounds == canvas || canvas.contains(convert(event.locationInWindow, from: nil)) else { return }
             drag = .new
-            selectedWindowID = nil
             hover = nil
         }
         updateToolbar()
@@ -418,7 +422,6 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
             if case .new = action, let win = windows.first(where: { $0.0.contains(origin) }) {
                 // Clicking crops the highlighted portion of this same desktop frame.
                 selection = win.0.intersection(canvas)
-                selectedWindowID = win.1
             }
         }
         updateToolbar()
@@ -456,11 +459,9 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         switch key {
         case "D":
             if let previous {
-                selectedWindowID = nil
                 selection = previous.intersection(canvas)
             }
         case "F":
-            selectedWindowID = nil
             selection = canvas
         case "T": finish(.pin)
         case "Q": clearMarks()

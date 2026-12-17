@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ClipboardImageContent: Equatable {
+public struct ClipboardImageContent: Equatable, Sendable {
     public var data: Data
     public var pasteboardType: String
     public var fileExtension: String

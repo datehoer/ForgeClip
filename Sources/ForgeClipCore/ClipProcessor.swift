@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-public enum ClipSkipReason: Equatable {
+public enum ClipSkipReason: Equatable, Sendable {
     case emptyContent
     case tooLong
     case sensitiveContent

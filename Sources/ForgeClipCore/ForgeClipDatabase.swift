@@ -27,6 +27,17 @@ public enum ForgeClipDatabase {
             .appendingPathComponent("Assets", isDirectory: true)
     }
 
+    public static func databasePath(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) throws -> String {
+        if let override = environment["FORGECLIP_DATABASE_PATH"] {
+            let path = override.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !path.isEmpty else { throw CocoaError(.fileReadInvalidFileName) }
+            return path
+        }
+        return try defaultDatabasePath()
+    }
+
     public static func migrate(_ dbQueue: DatabaseQueue) throws {
         var migrator = DatabaseMigrator()
 
@@ -65,6 +76,42 @@ public enum ForgeClipDatabase {
             )
         }
 
+        // Enqueue only managed file metadata in the same transaction as the row deletion.
+        migrator.registerMigration("pendingImageDeletes") { db in
+            try db.execute(sql: """
+                CREATE TABLE pending_image_deletes (
+                    content_hash TEXT NOT NULL,
+                    metadata_json TEXT NOT NULL,
+                    PRIMARY KEY(content_hash, metadata_json)
+                );
+                CREATE TRIGGER enqueue_image_delete AFTER DELETE ON clips
+                WHEN OLD.content_type = 'image' AND OLD.metadata_json IS NOT NULL
+                BEGIN
+                    INSERT OR IGNORE INTO pending_image_deletes VALUES (OLD.content_hash, OLD.metadata_json);
+                END;
+                """)
+        }
+
         try migrator.migrate(dbQueue)
+    }
+}
+
+/// The app, capture archive and CLI share a database and its managed image directory.
+public struct ClipStorage {
+    public let store: SQLiteClipStore
+    public let files: FileClipImageStore
+
+    public init(path: String, busyTimeout: TimeInterval = 0.1) throws {
+        store = try SQLiteClipStore(path: path, busyTimeout: busyTimeout)
+        files = try FileClipImageStore(rootDirectory: ForgeClipDatabase.assetsDirectory(forDatabasePath: path))
+        try? store.flushDeletedImages(using: files)
+    }
+
+    public func service(
+        limit: Int = ForgeClipSettings.defaultMaxHistoryCount,
+        settingsProvider: (() -> ForgeClipSettings)? = nil
+    ) -> ClipService {
+        ClipService(store: store, processor: ClipProcessor(), imageStore: files,
+                    maxHistoryCount: limit, settingsProvider: settingsProvider)
     }
 }

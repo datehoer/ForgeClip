@@ -1,6 +1,6 @@
 import Foundation
 
-public struct SourceApplication: Equatable {
+public struct SourceApplication: Equatable, Sendable {
     public var name: String?
     public var bundleID: String?
 

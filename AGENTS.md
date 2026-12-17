@@ -5,49 +5,60 @@ These instructions apply to the whole ForgeClip repository.
 ## Project Scope
 
 - ForgeClip is a macOS native clipboard context center for developers and local agent workflows.
-- The current product source of truth is `forge_clip_完整_prd_v_0.md`. Keep implementation aligned with the v0.1 MVP unless the user explicitly changes scope.
-- v0.1 is the text-only core loop: copy -> record -> search -> select -> paste -> CLI access.
-- Do not add AI, image history, rich text history, LAN sync, plugin systems, cloud sync, or HTTP/Unix socket agent APIs to v0.1 unless explicitly requested.
+- Use `forge_clip_完整_prd_v_0.md` for the original core loop and `README.md`, `docs/releases/`, and current tests for shipped behavior. The app supports text and image history, search, paste, CLI access, screenshot editing and export, desktop pins, settings, and signed updates.
+- Do not add AI, rich text history, LAN or cloud sync, plugins, or HTTP/Unix socket agent APIs unless explicitly requested.
 - Prefer local-first behavior. Do not upload clipboard content or call cloud services by default.
 
 ## Architecture Routing
 
-- Follow the PRD module boundaries when code is scaffolded:
+- Keep changes in the module that owns the behavior:
   - `AppShell`: menu bar, app lifecycle, settings entry.
-  - `ClipboardMonitor`: `NSPasteboard` polling with `changeCount`.
+  - `ClipboardMonitor` and `ClipboardPollingRunner`: pasteboard revisions, exclusion checks, and background recording.
+  - `CaptureCoordinator`, `CaptureEditor`, and `CaptureOutputPipeline`: frozen frames, final selections, explicit outputs, and history privacy.
   - `ClipProcessor`: deduplication, type detection, content length checks, sensitive content detection.
   - `Storage`: SQLite/GRDB models, repositories, migrations.
   - `SearchService`: history search and ranking.
   - `PasteService`: write selected content back to the pasteboard and trigger paste behavior.
   - `SettingsService` and `ExclusionService`: user preferences and excluded app rules.
   - `CLI`: `recent`, `get`, `search`, `pin`, `unpin`, and cleanup commands.
-- Keep app and CLI storage contracts shared. Do not let the CLI invent a separate schema or read path.
-- Treat type detection as a UI/search hint in v0.1, not as a hard business-logic dependency.
+- Use `ClipStorage` for app, capture archive, and CLI database and asset paths. Keep migrations in `ForgeClipDatabase`.
+- Treat text type detection as a UI/search hint.
 
 ## Product Guardrails
 
 - Default history limit is 1000 items unless settings override it.
-- Pin items must survive automatic cleanup.
+- Preserve pinned rows and their files during automatic cleanup. Select and remove eligible rows in one SQLite write transaction. Increment counters and change pin state with column updates that cannot recreate a deleted row.
+- Delete only managed assets under `Assets/Images`. Queue deletion in the row transaction, retry after commit and on reopen, and protect re-copied assets and user exports.
+- Validate the entire CLI invocation before opening storage. Invalid or repeated options must fail without side effects. Bare `clear` intentionally removes only unpinned history.
+- On start and resume, take a change-count baseline without reading content. Repeated start must preserve pending changes. Acknowledge only the exact revision written by paste or screenshot output.
+- Check private pasteboard markers and source exclusions before reading text or images. Skip ambiguous revisions crossing excluded apps. Use configured bundle IDs when present and built-in names as a fallback when the ID is missing.
+- Evaluate screenshot privacy against the final selection and frozen window bounds. Skip history when excluded or unknown windows may contribute pixels. Preserve explicit copy, save, and desktop pin actions even while paused.
 - Deduplication is by content hash: repeated copies update timestamps/counts and move the item to the recent position.
 - Default excluded apps include password managers and Keychain-related apps from the PRD.
 - Sensitive content detection should default to skip mode for token/password/private-key-like content.
 - Never print or persist full secret-bearing clipboard contents in logs, progress reports, tests, fixtures, or CLI examples.
-- AI features are post-v0.1 and local-first. Cloud model calls require explicit user opt-in.
+- Cloud model calls require explicit user opt-in.
 
 ## Commands And Validation
 
 - Before running a build or test command, verify the project surface that defines it (`Package.swift`, `.xcodeproj`, `.xcworkspace`, or maintained scripts). Do not report an unverified command as canonical.
-- Once a Swift Package exists, prefer targeted checks first, then wider checks:
+- `Package.swift` requires Swift tools 6.1 or later. If Command Line Tools is older, use the installed Xcode toolchain via `DEVELOPER_DIR` for that command.
+- Prefer targeted checks first, then wider checks:
   - Dependency resolution: `swift package resolve`
   - Build: `swift build`
-  - Tests: `swift test`
+  - Safety regression tests: `swift test --filter 'StorageSafetyTests|ClipboardSafetyTests|CapturePrivacyTests'`
+  - Full release suite: `swift test -c release`
+- Use temporary databases, fake or uniquely named pasteboards, and synthetic frames. Keep tests away from real history and the general pasteboard. Report skipped UI and signing tests separately.
 - If an Xcode project is introduced, verify the actual scheme before using `xcodebuild`.
 - Validate behavior against PRD acceptance criteria, especially:
   - Clipboard text appears in history within 1 second.
   - Repeated identical copies create one row and increment counts.
   - App restart preserves history and settings.
   - Search stays responsive for 1000 records.
-  - Pin items are not removed by cleanup.
+  - Two SQLite connections preserve counts and pins. A short lock retries the original copy once successfully without duplicating it or changing its source.
+  - Verify image deletion and retry on disk as well as in SQLite. Preserve pinned images and separately exported files.
+  - Paused copies stay out of history. The first new external copy after resume or a self-write appears exactly once.
+  - Test window A to B moves, resizing, keyboard adjustments, mixed regions, full screen, and restored selections against exclusions.
   - Excluded apps and sensitive-content matches do not enter history.
   - CLI `recent`, `get`, and `search` can emit JSON that scripts can parse.
 

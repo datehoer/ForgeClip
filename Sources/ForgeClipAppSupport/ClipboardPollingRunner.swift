@@ -1,4 +1,5 @@
-import Combine
+import AppKit
+@preconcurrency import Combine
 import Foundation
 import ForgeClipCore
 
@@ -46,7 +47,34 @@ public struct ClipboardPollingStatus: Equatable {
     }
 }
 
-public final class ClipboardPollingRunner: ObservableObject {
+private actor ClipboardWriter {
+    private let path: String
+    private var storage: ClipStorage?
+
+    init(path: String) { self.path = path }
+
+    func write(_ copy: ClipboardSnapshot, settings: ForgeClipSettings) async throws -> ClipboardMonitorPollResult {
+        var retries = 0
+        while true {
+            try Task.checkCancellation()
+            do {
+                // Let the task wait between attempts. A blocking SQLite busy timeout can
+                // otherwise resume a cancelled write when the user pauses monitoring.
+                let database = try storage ?? ClipStorage(path: path, busyTimeout: 0)
+                storage = database
+                try Task.checkCancellation()
+                return try copy.record(using: database.service(settingsProvider: { settings }))
+            } catch {
+                guard isClipboardWriteConflict(error), retries < 3 else { throw error }
+                retries += 1
+                try await Task.sleep(for: .milliseconds(75 * retries))
+            }
+        }
+    }
+}
+
+@MainActor
+public final class ClipboardPollingRunner: NSObject, @preconcurrency ObservableObject {
     // SwiftUI only presents running state, totals and errors. Keep the diagnostic
     // poll count accurate without invalidating every idle menu and history view.
     public let objectWillChange = ObservableObjectPublisher()
@@ -62,15 +90,25 @@ public final class ClipboardPollingRunner: ObservableObject {
     private let monitor: ClipboardMonitor
     private let scheduler: ClipboardPollingScheduling
     private var timer: PollingTimer?
+    private let writer: ClipboardWriter?
+    private let settings: () -> ForgeClipSettings
+    private var writes: [UUID: Task<Void, Never>] = [:]
+    private var lastWrite: Task<Void, Never>?
+    public private(set) var session = UUID()
 
     public init(
         monitor: ClipboardMonitor,
         scheduler: ClipboardPollingScheduling,
-        status: ClipboardPollingStatus = ClipboardPollingStatus()
+        status: ClipboardPollingStatus = ClipboardPollingStatus(),
+        databasePath: String? = nil,
+        settings: @escaping () -> ForgeClipSettings = { .defaults }
     ) {
         self.monitor = monitor
         self.scheduler = scheduler
         self.status = status
+        self.writer = databasePath.map(ClipboardWriter.init)
+        self.settings = settings
+        super.init()
     }
 
     public func start(interval: TimeInterval = 1.0) {
@@ -78,13 +116,29 @@ public final class ClipboardPollingRunner: ObservableObject {
             return
         }
 
+        monitor.beginMonitoring()
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(didActivate(_:)),
+            name: NSWorkspace.didActivateApplicationNotification, object: nil)
         status.isRunning = true
         timer = scheduler.schedule(every: interval) { [weak self] in
             self?.poll()
         }
     }
 
+    @objc private func didActivate(_ note: Notification) {
+        guard status.isRunning,
+              let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+        monitor.applicationDidActivate(SourceApplication(name: app.localizedName, bundleID: app.bundleIdentifier))
+    }
+
     public func stop() {
+        session = UUID()
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        writes.values.forEach { $0.cancel() }
+        writes.removeAll()
+        lastWrite = nil
+        monitor.endMonitoring()
         timer?.invalidate()
         timer = nil
         status.isRunning = false
@@ -103,14 +157,38 @@ public final class ClipboardPollingRunner: ObservableObject {
 
     @discardableResult
     public func poll(now: Date = Date()) -> ClipboardPollingStatus {
-        do {
-            let result = try monitor.poll(now: now)
-            apply(result)
-        } catch {
-            status.pollCount += 1
-            status.lastErrorMessage = String(describing: type(of: error))
+        guard status.isRunning else { return status }
+        if let writer {
+            switch monitor.read(now: now) {
+            case .result(let result): apply(result)
+            case .copy(let copy):
+                let id = UUID()
+                let previous = lastWrite
+                let current = settings()
+                let task = Task { [weak self] in
+                    await previous?.value
+                    defer { self?.writes[id] = nil }
+                    guard !Task.isCancelled else { return }
+                    do {
+                        let result = try await writer.write(copy, settings: current)
+                        if !Task.isCancelled { self?.apply(result) }
+                    } catch {
+                        if !Task.isCancelled { self?.report(error) }
+                    }
+                }
+                lastWrite = task
+                writes[id] = task
+            }
+        } else {
+            do { apply(try monitor.poll(now: now)) }
+            catch { report(error) }
         }
         return status
+    }
+
+    private func report(_ error: Error) {
+        status.pollCount += 1
+        status.lastErrorMessage = String(describing: type(of: error))
     }
 
     private func apply(_ result: ClipboardMonitorPollResult) {

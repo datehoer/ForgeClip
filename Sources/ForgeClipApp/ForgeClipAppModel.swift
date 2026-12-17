@@ -13,7 +13,7 @@ final class ForgeClipAppModel: ObservableObject {
     @Published private(set) var databasePath: String = ""
     @Published private(set) var startupError: String?
 
-    private let pollInterval: TimeInterval = 1.0
+    private let pollInterval: TimeInterval = 0.5
     private var historyPanelController: HistoryPanelController?
     private let settingsWindowController = SettingsWindowController()
     private(set) var capture: CaptureCoordinator?

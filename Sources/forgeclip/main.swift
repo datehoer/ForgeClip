@@ -1,24 +1,10 @@
 import ForgeClipCore
 import Foundation
 
-let store: SQLiteClipStore
-
-do {
-    let databasePath: String
-    if let configuredPath = ProcessInfo.processInfo.environment["FORGECLIP_DATABASE_PATH"] {
-        databasePath = configuredPath
-    } else {
-        databasePath = try ForgeClipDatabase.defaultDatabasePath()
-    }
-    store = try SQLiteClipStore(path: databasePath)
-} catch {
-    let message = "forgeclip failed to open database: \(error.localizedDescription)\n"
-    FileHandle.standardError.write(Data(message.utf8))
-    exit(1)
+let cli = ForgeClipCLI {
+    let path = try ForgeClipDatabase.databasePath()
+    return try ClipStorage(path: path).service()
 }
-
-let service = ClipService(store: store, processor: ClipProcessor())
-let cli = ForgeClipCLI(service: service)
 let result = cli.run(arguments: Array(CommandLine.arguments.dropFirst()))
 
 if !result.stdout.isEmpty {

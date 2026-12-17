@@ -13,10 +13,14 @@ public struct CLIResult: Equatable {
 }
 
 public final class ForgeClipCLI {
-    private let service: ClipService
+    private let openService: () throws -> ClipService
 
     public init(service: ClipService) {
-        self.service = service
+        self.openService = { service }
+    }
+
+    public init(openService: @escaping () throws -> ClipService) {
+        self.openService = openService
     }
 
     public func run(arguments: [String]) -> CLIResult {
@@ -25,30 +29,27 @@ public final class ForgeClipCLI {
         }
 
         do {
-            let options = try parseOptions(Array(arguments.dropFirst()))
-            if options.raw && command != "get" {
-                return .init(exitCode: 1, stderr: "--raw is only supported for get\n")
-            }
+            let options = try parseOptions(Array(arguments.dropFirst()), command: command)
             if options.raw && options.json {
                 return .init(exitCode: 1, stderr: "--raw cannot be combined with --json\n")
             }
 
             switch command {
             case "recent":
-                let clips = try service.recent(limit: options.limit)
+                let clips = try openService().recent(limit: options.limit)
                 return output(clips, asJSON: options.json)
             case "search":
                 guard !options.positionals.isEmpty else {
                     return .init(exitCode: 1, stderr: "search query is required\n")
                 }
                 let query = options.positionals.joined(separator: " ")
-                let clips = try service.search(query: query, limit: options.limit)
+                let clips = try openService().search(query: query, limit: options.limit)
                 return output(clips, asJSON: options.json)
             case "get":
                 guard let id = options.positionals.first else {
                     return .init(exitCode: 1, stderr: "clip id is required\n")
                 }
-                guard let item = try service.get(id: id) else {
+                guard let item = try openService().get(id: id) else {
                     return .init(exitCode: 1, stderr: "clip \(id) not found\n")
                 }
                 if options.raw {
@@ -79,7 +80,7 @@ public final class ForgeClipCLI {
         guard let id = options.positionals.first else {
             return .init(exitCode: 1, stderr: "clip id is required\n")
         }
-        guard let item = try service.setPinned(id: id, isPinned: isPinned) else {
+        guard let item = try openService().setPinned(id: id, isPinned: isPinned) else {
             return .init(exitCode: 1, stderr: "clip \(id) not found\n")
         }
         return output(item, asJSON: options.json)
@@ -90,7 +91,7 @@ public final class ForgeClipCLI {
             return .init(exitCode: 1, stderr: "clip id is required\n")
         }
 
-        let deletedCount = try service.delete(id: id) ? 1 : 0
+        let deletedCount = try openService().delete(id: id) ? 1 : 0
         guard deletedCount > 0 else {
             return .init(exitCode: 1, stderr: "clip \(id) not found\n")
         }
@@ -98,8 +99,8 @@ public final class ForgeClipCLI {
     }
 
     private func clear(options: CLIOptions) throws -> CLIResult {
-        let cutoff = try options.olderThan.map { try cutoffDate(for: $0) }
-        let deletedCount = try service.clear(
+        let cutoff = options.cutoff
+        let deletedCount = try openService().clear(
             olderThan: cutoff,
             includePinned: options.includePinned
         )
@@ -148,12 +149,35 @@ public final class ForgeClipCLI {
         }
     }
 
-    private func parseOptions(_ arguments: [String]) throws -> CLIOptions {
+    private func parseOptions(_ arguments: [String], command: String) throws -> CLIOptions {
+        let allowed: Set<String>
+        let arity: ClosedRange<Int>
+        switch command {
+        case "recent": allowed = ["--json", "--limit"]; arity = 0...0
+        case "search": allowed = ["--json", "--limit"]; arity = 1...Int.max
+        case "get": allowed = ["--json", "--raw"]; arity = 1...1
+        case "pin", "unpin", "delete": allowed = ["--json"]; arity = 1...1
+        case "clear": allowed = ["--json", "--older-than", "--include-pinned"]; arity = 0...0
+        default: allowed = []; arity = 0...0
+        }
+        var seen = Set<String>()
         var options = CLIOptions()
         var index = 0
 
         while index < arguments.count {
             let argument = arguments[index]
+            if argument == "--", command == "search" {
+                options.positionals.append(contentsOf: arguments.dropFirst(index + 1))
+                break
+            }
+            if argument.hasPrefix("-") {
+                if argument == "--raw" && command != "get" {
+                    throw CLIArgumentError(message: "--raw is only supported for get")
+                }
+                guard allowed.contains(argument), seen.insert(argument).inserted else {
+                    throw CLIArgumentError(message: "unknown, misplaced or repeated option")
+                }
+            }
             switch argument {
             case "--json":
                 options.json = true
@@ -163,9 +187,9 @@ public final class ForgeClipCLI {
                 index += 1
             case "--limit":
                 guard index + 1 < arguments.count,
-                      let limit = Int(arguments[index + 1])
+                      let limit = Int(arguments[index + 1]), limit > 0
                 else {
-                    throw CLIArgumentError(message: "--limit requires an integer")
+                    throw CLIArgumentError(message: "--limit requires a positive integer")
                 }
                 options.limit = limit
                 index += 2
@@ -173,7 +197,7 @@ public final class ForgeClipCLI {
                 guard index + 1 < arguments.count else {
                     throw CLIArgumentError(message: "--older-than requires a duration like 30d")
                 }
-                options.olderThan = arguments[index + 1]
+                options.cutoff = try cutoffDate(for: arguments[index + 1])
                 index += 2
             case "--include-pinned":
                 options.includePinned = true
@@ -184,6 +208,9 @@ public final class ForgeClipCLI {
             }
         }
 
+        guard arity.contains(options.positionals.count),
+              options.positionals.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        else { throw CLIArgumentError(message: "invalid arguments for command") }
         return options
     }
 
@@ -191,7 +218,7 @@ public final class ForgeClipCLI {
         guard duration.count >= 2,
               let unit = duration.last,
               let value = Int(duration.dropLast()),
-              value >= 0
+              value > 0, duration.dropLast().allSatisfy({ $0.isASCII && $0.isNumber })
         else {
             throw CLIArgumentError(message: "--older-than requires a duration like 30d")
         }
@@ -230,7 +257,7 @@ private struct CLIOptions {
     var json = false
     var raw = false
     var includePinned = false
-    var olderThan: String?
+    var cutoff: Date?
     var positionals: [String] = []
 }
 

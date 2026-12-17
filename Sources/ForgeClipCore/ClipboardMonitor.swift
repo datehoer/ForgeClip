@@ -1,12 +1,18 @@
 import Foundation
+import GRDB
 
 public protocol PasteboardReading: AnyObject {
     var changeCount: Int { get }
+    var isPrivate: Bool { get }
+    var declaredSourceBundleID: String? { get }
     func stringContent() -> String?
     func imageContent() -> ClipboardImageContent?
 }
 
 public extension PasteboardReading {
+    var isPrivate: Bool { false }
+    var declaredSourceBundleID: String? { nil }
+
     func imageContent() -> ClipboardImageContent? {
         nil
     }
@@ -68,7 +74,7 @@ public struct StaticAppExclusionChecker: AppExclusionChecking {
     }
 }
 
-public enum ClipboardMonitorPollResult: Equatable {
+public enum ClipboardMonitorPollResult: Equatable, Sendable {
     case initialized
     case unchanged
     case noText
@@ -83,6 +89,9 @@ public final class ClipboardMonitor {
     private let exclusionChecker: AppExclusionChecking
     private let service: ClipService
     private var lastChangeCount: Int?
+    private var lastSource: SourceApplication?
+    private var excludedRevision: Int?
+    private var pending: (copy: ClipboardSnapshot, attempts: Int)?
 
     public init(
         pasteboard: PasteboardReading,
@@ -96,62 +105,122 @@ public final class ClipboardMonitor {
         self.service = service
     }
 
-    /// Consume only the revision just written by our capture pipeline. The next external
-    /// change is still observed even when it arrives before the next timer tick.
+    /// Starting a new observation period must never read the previous clipboard payload.
+    public func beginMonitoring() {
+        pending = nil
+        excludedRevision = nil
+        lastSource = sourceApplicationProvider.currentSourceApplication()
+        lastChangeCount = pasteboard.changeCount
+    }
+
+    public func endMonitoring() {
+        pending = nil
+        lastSource = nil
+        lastChangeCount = nil
+        excludedRevision = nil
+    }
+
+    /// An activation can arrive between two timer ticks. Quarantine the ambiguous revision only.
+    public func applicationDidActivate(_ application: SourceApplication?) {
+        if exclusionChecker.isExcluded(lastSource) || exclusionChecker.isExcluded(application) {
+            excludedRevision = pasteboard.changeCount
+        }
+        lastSource = application
+    }
+
     public func acknowledgeWrite(changeCount: Int) {
         lastChangeCount = changeCount
     }
 
-    public func poll(now: Date = Date()) throws -> ClipboardMonitorPollResult {
-        let currentChangeCount = pasteboard.changeCount
-
-        guard let previousChangeCount = lastChangeCount else {
-            lastChangeCount = currentChangeCount
-            return .initialized
+    package func read(now: Date) -> ClipboardRead {
+        guard let previous = lastChangeCount else {
+            beginMonitoring()
+            return .result(.initialized)
         }
+        let source = sourceApplicationProvider.currentSourceApplication()
+        if source != lastSource { applicationDidActivate(source) }
+        let revision = pasteboard.changeCount
+        guard revision != previous else { return .result(.unchanged) }
+        lastChangeCount = revision
 
-        guard currentChangeCount != previousChangeCount else {
-            return .unchanged
+        guard excludedRevision != revision, !exclusionChecker.isExcluded(source) else {
+            return .result(.excludedApp(source))
         }
-
-        lastChangeCount = currentChangeCount
-
-        let content = pasteboard.stringContent()
-        let image = content == nil ? pasteboard.imageContent() : nil
-
-        guard content != nil || image != nil else {
-            return .noText
+        guard !pasteboard.isPrivate else { return .result(.skipped(.sensitiveContent)) }
+        var origin = source
+        if let id = pasteboard.declaredSourceBundleID, !id.isEmpty, id != source?.bundleID {
+            origin = SourceApplication(bundleID: id)
+            if exclusionChecker.isExcluded(origin) { return .result(.excludedApp(origin)) }
         }
-
-        let sourceApplication = sourceApplicationProvider.currentSourceApplication()
-        guard !exclusionChecker.isExcluded(sourceApplication) else {
-            return .excludedApp(sourceApplication)
+        if origin == nil && sourceApplicationProvider is WorkspaceSourceApplicationProvider {
+            return .result(.excludedApp(nil))
         }
-
-        let result: ClipProcessingResult
-        if let content {
-            result = try service.record(
-                content: content,
-                sourceAppName: sourceApplication?.name,
-                sourceBundleID: sourceApplication?.bundleID,
-                now: now
-            )
-        } else if let image {
-            result = try service.record(
-                image: image,
-                sourceAppName: sourceApplication?.name,
-                sourceBundleID: sourceApplication?.bundleID,
-                now: now
-            )
+        let payload: ClipboardSnapshot.Payload
+        if let text = pasteboard.stringContent() {
+            payload = .text(text)
+        } else if let image = pasteboard.imageContent() {
+            payload = .image(image)
         } else {
-            return .noText
+            return .result(.noText)
         }
+        // Never attribute a replacement payload to the revision or source checked above.
+        guard pasteboard.changeCount == revision, !pasteboard.isPrivate,
+              sourceApplicationProvider.currentSourceApplication() == source, excludedRevision != revision
+        else { return .result(.skipped(.sensitiveContent)) }
+        return .copy(ClipboardSnapshot(revision: revision, source: origin, date: now, payload: payload))
+    }
 
+    public func poll(now: Date = Date()) throws -> ClipboardMonitorPollResult {
+        let snapshot: ClipboardSnapshot
+        let attempts = pending?.attempts ?? 0
+        if let pending {
+            snapshot = pending.copy
+        } else {
+            switch read(now: now) {
+            case .result(let result): return result
+            case .copy(let copy): snapshot = copy
+            }
+        }
+        pending = nil
+        do {
+            return try snapshot.record(using: service)
+        } catch {
+            if isClipboardWriteConflict(error), attempts < 3 { pending = (snapshot, attempts + 1) }
+            throw error
+        }
+    }
+}
+
+package func isClipboardWriteConflict(_ error: Error) -> Bool {
+    guard let error = error as? DatabaseError else { return false }
+    return error.resultCode == .SQLITE_BUSY || error.resultCode == .SQLITE_LOCKED
+}
+
+package enum ClipboardRead {
+    case result(ClipboardMonitorPollResult)
+    case copy(ClipboardSnapshot)
+}
+
+package struct ClipboardSnapshot: Sendable {
+    enum Payload: Sendable { case text(String), image(ClipboardImageContent) }
+    let revision: Int
+    let source: SourceApplication?
+    let date: Date
+    let payload: Payload
+
+    package func record(using service: ClipService) throws -> ClipboardMonitorPollResult {
+        let result: ClipProcessingResult
+        switch payload {
+        case .text(let content):
+            result = try service.record(content: content, sourceAppName: source?.name,
+                                        sourceBundleID: source?.bundleID, now: date)
+        case .image(let image):
+            result = try service.record(image: image, sourceAppName: source?.name,
+                                        sourceBundleID: source?.bundleID, now: date)
+        }
         switch result {
-        case let .accepted(item):
-            return .recorded(item)
-        case let .skipped(reason):
-            return .skipped(reason)
+        case .accepted(let item): return .recorded(item)
+        case .skipped(let reason): return .skipped(reason)
         }
     }
 }

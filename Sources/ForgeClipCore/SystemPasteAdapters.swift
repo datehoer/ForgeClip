@@ -4,6 +4,7 @@ import CoreGraphics
 import Foundation
 
 public final class SystemPasteboardWriter: PasteboardWriting {
+    public private(set) var writtenRevision: Int?
     private let pasteboard: NSPasteboard
 
     public init(pasteboard: NSPasteboard = .general) {
@@ -11,18 +12,20 @@ public final class SystemPasteboardWriter: PasteboardWriting {
     }
 
     public func writeString(_ content: String, mode: PasteMode) throws {
-        pasteboard.clearContents()
+        let revision = pasteboard.clearContents()
         guard pasteboard.setString(content, forType: .string) else {
             throw PasteServiceError.pasteboardWriteFailed
         }
+        writtenRevision = revision
     }
 
     public func writeImage(_ data: Data, pasteboardType: String) throws {
-        pasteboard.clearContents()
+        let revision = pasteboard.clearContents()
         let type = NSPasteboard.PasteboardType(pasteboardType)
         guard pasteboard.setData(data, forType: type) else {
             throw PasteServiceError.pasteboardWriteFailed
         }
+        writtenRevision = revision
     }
 }
 

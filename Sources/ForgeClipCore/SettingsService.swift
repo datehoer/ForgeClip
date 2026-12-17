@@ -67,9 +67,8 @@ public struct SettingsAppExclusionChecker: AppExclusionChecking {
         }
 
         let excludedBundleIDs = Set(settingsService.settings.excludedBundleIDs.map { $0.lowercased() })
-        if let bundleID = application.bundleID?.lowercased(),
-           excludedBundleIDs.contains(bundleID) {
-            return true
+        if let bundleID = application.bundleID?.lowercased(), !bundleID.isEmpty {
+            return excludedBundleIDs.contains(bundleID)
         }
 
         return defaultAppNameChecker.isExcluded(application)

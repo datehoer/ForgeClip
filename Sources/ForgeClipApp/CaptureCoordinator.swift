@@ -32,6 +32,7 @@ final class CaptureCoordinator: NSObject {
     private var source: SourceApplication?
     private var requester: pid_t?
     private var excluded = false
+    private var captureSession: UUID?
 
     init(path: String, services: ForgeClipAppServices) {
         assets = ForgeClipDatabase.assetsDirectory(forDatabasePath: path)
@@ -100,7 +101,8 @@ final class CaptureCoordinator: NSObject {
             .flatMap { local.contains($0) && $0.width >= 2 && $0.height >= 2 ? $0 : nil }
         requester = NSWorkspace.shared.frontmostApplication?.processIdentifier
         source = WorkspaceSourceApplicationProvider().currentSourceApplication()
-        excluded = SettingsAppExclusionChecker(settingsService: output.settings).isExcluded(source)
+        captureSession = output.runner.status.isRunning ? output.runner.session : nil
+        excluded = source == nil || SettingsAppExclusionChecker(settingsService: output.settings).isExcluded(source)
 
         // WindowServer returns the front-to-back hit list without reading any pixels.
         let policy = CaptureWindowPolicy(settingsWindowID: settingsWindowID)
@@ -150,14 +152,25 @@ final class CaptureCoordinator: NSObject {
 
                 let frame = CaptureFrame(image: image, size: local.size)
                 let editor = CaptureEditor(snapshot: frame, selected: selected, previous: previous, windows: hits)
-                var owners: [CGWindowID: SourceApplication] = [:]
-                for window in content.windows {
-                    if let owner = window.owningApplication {
-                        owners[window.windowID] = SourceApplication(
-                            name: owner.applicationName, bundleID: owner.bundleIdentifier)
-                    }
+                var windows = content.windows.compactMap { window -> CapturePrivacy.Window? in
+                    let app = window.owningApplication
+                    guard !policy.excludesFromImage(id: window.windowID, owner: app?.processID) else { return nil }
+                    let box = window.frame
+                    let bounds = CGRect(
+                        x: box.minX - screenFrame.minX, y: top - box.maxY - screenFrame.minY,
+                        width: box.width, height: box.height
+                    ).intersection(local)
+                    guard !bounds.isEmpty else { return nil }
+                    let owner = app.map { SourceApplication(name: $0.applicationName, bundleID: $0.bundleIdentifier) }
+                    return .init(bounds: bounds, id: window.windowID, owner: owner)
                 }
-                present(editor, on: screen, global: screenFrame, remember: lastKey, archive: true, owners: owners)
+                // If the hit list and the captured display disagree, cover both sets of bounds.
+                let snapshot = CapturePrivacy(windows: windows)
+                for (bounds, id) in hits {
+                    windows.append(.init(bounds: bounds, id: id, owner: snapshot.owner(of: id)))
+                }
+                present(editor, on: screen, global: screenFrame, remember: lastKey, archive: true,
+                        privacy: CapturePrivacy(windows: windows))
             } catch { fail(ticket) }
         }
     }
@@ -219,9 +232,11 @@ final class CaptureCoordinator: NSObject {
         config.ignoreShadowsSingleWindow = true
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
         guard ticket == generation else { return }
-        if let owner = window.owningApplication {
+        if let owner = window.owningApplication, !owner.bundleIdentifier.isEmpty {
             source = SourceApplication(name: owner.applicationName, bundleID: owner.bundleIdentifier)
             excluded = excluded || SettingsAppExclusionChecker(settingsService: output.settings).isExcluded(source)
+        } else {
+            excluded = true
         }
         presentImage(image, screen: screen, archive: true)
     }
@@ -278,7 +293,7 @@ final class CaptureCoordinator: NSObject {
 
     private func present(
         _ editor: CaptureEditor, on screen: NSScreen, global: CGRect, remember: String?, archive: Bool,
-        owners: [CGWindowID: SourceApplication] = [:]
+        privacy: CapturePrivacy? = nil
     ) {
         guard requester == NSWorkspace.shared.frontmostApplication?.processIdentifier else {
             cancel()
@@ -301,13 +316,22 @@ final class CaptureCoordinator: NSObject {
         editor.cancelled = { [weak self] in self?.cancel() }
         editor.completed = { [weak self, weak editor] rect, marks, action in
             guard let self, let editor else { return }
-            let selectedSource = editor.selectedWindowID.flatMap { owners[$0] } ?? source
+            let sources: [SourceApplication]?
+            let selectedSource: SourceApplication?
+            if let privacy {
+                sources = privacy.sources(in: rect)
+                selectedSource = privacy.owner(of: editor.selectedWindowID)
+            } else {
+                sources = source.map { [$0] }
+                selectedSource = source
+            }
+            let canArchive = archive && !excluded && sources != nil && captureSession == output.runner.session
             if let remember { UserDefaults.standard.set(NSStringFromRect(rect), forKey: remember) }
             cancel()
             output.submit(
                 editor.snapshot, rect: rect, marks: marks, action: action, source: selectedSource,
                 position: CGPoint(x: global.minX + rect.midX, y: global.minY + rect.midY),
-                archive: archive && !excluded)
+                archive: canArchive, visibleSources: (sources ?? []) + [source].compactMap { $0 })
         }
         editor.install(in: p, imageRect: global.offsetBy(dx: -screenRect.minX, dy: -screenRect.minY))
         deadline?.cancel()

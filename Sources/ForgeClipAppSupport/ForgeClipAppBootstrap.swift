@@ -24,24 +24,15 @@ public enum ForgeClipAppBootstrap {
     public static func databasePath(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) throws -> String {
-        if let override = environment["FORGECLIP_DATABASE_PATH"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-           !override.isEmpty {
-            return override
-        }
-
-        return try ForgeClipDatabase.defaultDatabasePath()
+        try ForgeClipDatabase.databasePath(environment: environment)
     }
 
+    @MainActor
     public static func makePollingRunner(
         databasePath: String,
         scheduler: ClipboardPollingScheduling = FoundationPollingScheduler()
     ) throws -> ClipboardPollingRunner {
-        let store = try SQLiteClipStore(path: databasePath)
-        let imageStore = try FileClipImageStore(
-            rootDirectory: ForgeClipDatabase.assetsDirectory(forDatabasePath: databasePath)
-        )
-        let service = ClipService(store: store, processor: ClipProcessor(), imageStore: imageStore)
+        let service = try ClipStorage(path: databasePath).service()
         let monitor = ClipboardMonitor(
             pasteboard: SystemPasteboardReader(),
             sourceApplicationProvider: WorkspaceSourceApplicationProvider(),
@@ -49,7 +40,7 @@ public enum ForgeClipAppBootstrap {
             service: service
         )
 
-        return ClipboardPollingRunner(monitor: monitor, scheduler: scheduler)
+        return ClipboardPollingRunner(monitor: monitor, scheduler: scheduler, databasePath: databasePath)
     }
 
     @MainActor
@@ -57,6 +48,8 @@ public enum ForgeClipAppBootstrap {
         databasePath: String,
         settingsPath: String? = nil,
         scheduler: ClipboardPollingScheduling = FoundationPollingScheduler(),
+        pasteboardReader: PasteboardReading = SystemPasteboardReader(),
+        sourceProvider: SourceApplicationProviding = WorkspaceSourceApplicationProvider(),
         pasteboardWriter: PasteboardWriting = SystemPasteboardWriter(),
         pasteTrigger: PasteTriggering = SystemPasteTrigger()
     ) throws -> ForgeClipAppServices {
@@ -65,32 +58,24 @@ public enum ForgeClipAppBootstrap {
             store: JSONSettingsStore(path: resolvedSettingsPath)
         )
         let settings = settingsService.settings
-        let store = try SQLiteClipStore(path: databasePath)
-        let imageStore = try FileClipImageStore(
-            rootDirectory: ForgeClipDatabase.assetsDirectory(forDatabasePath: databasePath)
-        )
-        let service = ClipService(
-            store: store,
-            processor: ClipProcessor(
-                maxContentLength: settings.maxContentLength,
-                skipSensitiveContent: settings.shouldSkipSensitiveContent
-            ),
-            imageStore: imageStore,
-            maxHistoryCount: settings.maxHistoryCount,
-            settingsProvider: { settingsService.settings }
-        )
+        let storage = try ClipStorage(path: databasePath)
+        let imageStore = storage.files
+        let service = storage.service(settingsProvider: { settingsService.settings })
         let monitor = ClipboardMonitor(
-            pasteboard: SystemPasteboardReader(),
-            sourceApplicationProvider: WorkspaceSourceApplicationProvider(),
+            pasteboard: pasteboardReader,
+            sourceApplicationProvider: sourceProvider,
             exclusionChecker: SettingsAppExclusionChecker(settingsService: settingsService),
             service: service
         )
-        let runner = ClipboardPollingRunner(monitor: monitor, scheduler: scheduler)
+        let runner = ClipboardPollingRunner(
+            monitor: monitor, scheduler: scheduler, databasePath: databasePath, settings: { settingsService.settings }
+        )
         let pasteService = PasteService(
             clipService: service,
             pasteboardWriter: pasteboardWriter,
             pasteTrigger: pasteTrigger,
-            imageStore: imageStore
+            imageStore: imageStore,
+            acknowledgeWrite: { [weak monitor] in monitor?.acknowledgeWrite(changeCount: $0) }
         )
         let historyMenuModel = HistoryMenuModel(
             clipService: service,

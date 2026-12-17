@@ -3,6 +3,7 @@ import Testing
 @testable import ForgeClipAppSupport
 @testable import ForgeClipCore
 
+@MainActor
 struct ClipboardPollingRunnerTests {
     @Test func startSchedulesOneDefaultTimerAndDuplicateStartDoesNothing() throws {
         let fixture = makeFixture()

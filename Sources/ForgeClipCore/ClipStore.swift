@@ -7,7 +7,19 @@ public struct ClipCounts: Equatable {
     public init() {}
 }
 
+public enum ClipRemoval {
+    case id(String)
+    case clear(olderThan: Date?, includePinned: Bool)
+    case overflow(limit: Int)
+}
+
 public protocol ClipStore {
+    func recordCopy(hash: String, source: SourceApplication, at date: Date, limit: Int,
+                    makeItem: () throws -> ClipItem) throws -> ClipItem
+    func setPinned(id: String, isPinned: Bool, at date: Date) throws -> ClipItem?
+    func recordPaste(id: String, at date: Date) throws -> ClipItem?
+    func remove(_ selection: ClipRemoval) throws -> Int
+    func flushDeletedImages(using files: ClipImageStoring) throws
     func counts(query: String) throws -> ClipCounts
     func allItems() throws -> [ClipItem]
     func itemCount() throws -> Int
@@ -127,6 +139,65 @@ public extension ClipStore {
 
 public final class InMemoryClipStore: ClipStore {
     private var itemsByID: [String: ClipItem]
+    private var deletedImages = Set<String>()
+
+    public func recordCopy(hash: String, source: SourceApplication, at date: Date, limit: Int,
+                           makeItem: () throws -> ClipItem) throws -> ClipItem {
+        let item: ClipItem
+        if var existing = try self.item(contentHash: hash) {
+            existing.copyCount += 1
+            existing.updatedAt = date
+            existing.lastCopiedAt = date
+            existing.sourceAppName = source.name ?? existing.sourceAppName
+            existing.sourceBundleID = source.bundleID ?? existing.sourceBundleID
+            item = existing
+        } else {
+            item = try makeItem()
+        }
+        try save(item)
+        _ = try remove(.overflow(limit: limit))
+        return item
+    }
+
+    public func setPinned(id: String, isPinned: Bool, at date: Date) throws -> ClipItem? {
+        itemsByID[id]?.isPinned = isPinned
+        itemsByID[id]?.updatedAt = date
+        return itemsByID[id]
+    }
+
+    public func recordPaste(id: String, at date: Date) throws -> ClipItem? {
+        itemsByID[id]?.pasteCount += 1
+        itemsByID[id]?.lastPastedAt = date
+        itemsByID[id]?.updatedAt = date
+        return itemsByID[id]
+    }
+
+    public func remove(_ selection: ClipRemoval) throws -> Int {
+        let rows: [ClipItem]
+        switch selection {
+        case .id(let id): rows = [itemsByID[id]].compactMap { $0 }
+        case let .clear(cutoff, pinned):
+            rows = itemsByID.values.filter { row in
+                (pinned || !row.isPinned) && (cutoff.map { row.lastCopiedAt < $0 } ?? true)
+            }
+        case .overflow(let limit):
+            rows = try oldestUnpinnedItems(limit: max(0, unpinnedItemCount() - limit))
+        }
+        for row in rows { try delete(id: row.id) }
+        return rows.count
+    }
+
+    public func flushDeletedImages(using files: ClipImageStoring) throws {
+        for path in deletedImages {
+            if !itemsByID.values.contains(where: { item in
+                guard let json = item.metadataJSON else { return false }
+                return (try? ImageClipMetadata(jsonString: json).relativePath) == path
+            }) {
+                try files.deleteImage(relativePath: path)
+            }
+            deletedImages.remove(path)
+        }
+    }
 
     public init(items: [ClipItem] = []) {
         self.itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
@@ -150,6 +221,11 @@ public final class InMemoryClipStore: ClipStore {
 
     @discardableResult
     public func delete(id: String) throws -> Bool {
-        itemsByID.removeValue(forKey: id) != nil
+        guard let row = itemsByID.removeValue(forKey: id) else { return false }
+        if row.contentType == .image, let json = row.metadataJSON,
+           let metadata = try? ImageClipMetadata(jsonString: json) {
+            deletedImages.insert(metadata.relativePath)
+        }
+        return true
     }
 }

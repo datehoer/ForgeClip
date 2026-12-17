@@ -49,6 +49,7 @@ public final class FileClipImageStore: ClipImageStoring {
         let sanitizedExtension = sanitizeExtension(fileExtension)
         let fileName = "\(contentHash).\(sanitizedExtension)"
         let relativePath = "\(Self.imageDirectoryName)/\(fileName)"
+        try validate(relativePath: relativePath)
         let url = absoluteURL(for: relativePath)
 
         if !fileManager.fileExists(atPath: url.path) {
@@ -70,10 +71,16 @@ public final class FileClipImageStore: ClipImageStoring {
     public func deleteImage(relativePath: String) throws {
         try validate(relativePath: relativePath)
         let url = absoluteURL(for: relativePath)
-        guard fileManager.fileExists(atPath: url.path) else {
+        do {
+            let attributes = try fileManager.attributesOfItem(atPath: url.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular else {
+                throw ClipImageStoreError.invalidRelativePath(relativePath)
+            }
+            try fileManager.removeItem(at: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            // An earlier sweep can already have removed the asset before its transaction committed.
             return
         }
-        try fileManager.removeItem(at: url)
     }
 
     public func absoluteURL(for relativePath: String) -> URL {
@@ -89,9 +96,15 @@ public final class FileClipImageStore: ClipImageStoring {
     }
 
     private func validate(relativePath: String) throws {
-        guard !relativePath.isEmpty,
-              !relativePath.hasPrefix("/"),
-              !relativePath.split(separator: "/").contains("..")
+        let parts = relativePath.components(separatedBy: "/")
+        let url = absoluteURL(for: relativePath)
+        guard parts.count == 2, parts[0] == Self.imageDirectoryName,
+              !parts[1].isEmpty, parts[1] != ".", parts[1] != "..",
+              !url.pathExtension.isEmpty,
+              (try? rootDirectory.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true,
+              (try? imageDirectory.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true,
+              (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true,
+              (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true
         else {
             throw ClipImageStoreError.invalidRelativePath(relativePath)
         }

@@ -17,11 +17,14 @@ public enum PasteServiceError: Error, Equatable {
 }
 
 public protocol PasteboardWriting: AnyObject {
+    var writtenRevision: Int? { get }
     func writeString(_ content: String, mode: PasteMode) throws
     func writeImage(_ data: Data, pasteboardType: String) throws
 }
 
 public extension PasteboardWriting {
+    var writtenRevision: Int? { nil }
+
     func writeImage(_ data: Data, pasteboardType: String) throws {
         throw PasteServiceError.pasteboardWriteFailed
     }
@@ -35,18 +38,21 @@ public final class PasteService {
     private let clipService: ClipService
     private let pasteboardWriter: PasteboardWriting
     private let pasteTrigger: PasteTriggering
+    private let acknowledgeWrite: (Int) -> Void
     private let imageStore: ClipImageStoring?
 
     public init(
         clipService: ClipService,
         pasteboardWriter: PasteboardWriting,
         pasteTrigger: PasteTriggering,
-        imageStore: ClipImageStoring? = nil
+        imageStore: ClipImageStoring? = nil,
+        acknowledgeWrite: @escaping (Int) -> Void = { _ in }
     ) {
         self.clipService = clipService
         self.pasteboardWriter = pasteboardWriter
         self.pasteTrigger = pasteTrigger
         self.imageStore = imageStore
+        self.acknowledgeWrite = acknowledgeWrite
     }
 
     @discardableResult
@@ -65,6 +71,7 @@ public final class PasteService {
         } else {
             try pasteboardWriter.writeString(item.content, mode: mode)
         }
+        if let revision = pasteboardWriter.writtenRevision { acknowledgeWrite(revision) }
         guard let updated = try clipService.recordPaste(id: id, now: now) else {
             return .missingClip(id: id)
         }

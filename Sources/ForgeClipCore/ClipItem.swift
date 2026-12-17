@@ -1,6 +1,6 @@
 import Foundation
 
-public enum ClipContentType: String, Codable, CaseIterable, Equatable {
+public enum ClipContentType: String, Codable, CaseIterable, Equatable, Sendable {
     case text
     case code
     case json
@@ -11,7 +11,7 @@ public enum ClipContentType: String, Codable, CaseIterable, Equatable {
     case image
 }
 
-public struct ClipItem: Codable, Equatable, Identifiable {
+public struct ClipItem: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var content: String
     public var contentHash: String

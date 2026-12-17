@@ -39,17 +39,15 @@ struct CaptureDestination: Sendable {
 
 actor CaptureArchive {
     private let path: String
-    private var store: SQLiteClipStore?
+    private var storage: ClipStorage?
     init(path: String) { self.path = path }
 
     func record(_ png: Data, width: Int, height: Int, sourceName: String?, bundle: String?, limit: Int) throws
         -> Bool
     {
-        let database = try store ?? SQLiteClipStore(path: path)
-        store = database
-        let files = try FileClipImageStore(rootDirectory: ForgeClipDatabase.assetsDirectory(forDatabasePath: path))
-        let service = ClipService(
-            store: database, processor: ClipProcessor(), imageStore: files, maxHistoryCount: limit)
+        let database = try storage ?? ClipStorage(path: path)
+        storage = database
+        let service = database.service(limit: limit)
         let image = ClipboardImageContent(
             data: png, pasteboardType: "public.png", fileExtension: "png", width: width, height: height)
         return try service.record(image: image, sourceAppName: sourceName, sourceBundleID: bundle).acceptedItem
@@ -82,7 +80,8 @@ final class CaptureOutputPipeline {
 
     func submit(
         _ frame: CaptureFrame, rect: CGRect, marks: [CaptureMark], action: CaptureOutput,
-        source: SourceApplication?, position: CGPoint?, archive allowHistory: Bool = true
+        source: SourceApplication?, position: CGPoint?, archive allowHistory: Bool = true,
+        visibleSources: [SourceApplication] = []
     ) {
         guard !busy else {
             notice.show("上一张图片正在处理，请稍后再试")
@@ -91,9 +90,10 @@ final class CaptureOutputPipeline {
         busy = true
         let revision = board.changeCount
         let destination = CaptureDestination()
-        let recording =
-            allowHistory && runner.status.isRunning
-            && !SettingsAppExclusionChecker(settingsService: settings).isExcluded(source)
+        let session = runner.session
+        let checker = SettingsAppExclusionChecker(settingsService: settings)
+        let sources = visibleSources + [source].compactMap { $0 }
+        let recording = allowHistory && runner.status.isRunning && !sources.contains(where: checker.isExcluded)
         let scale = frame.scale
         let operation = Task.detached(priority: .userInitiated) {
             frame.render(rect, marks: marks, detach: action == .pin)
@@ -137,8 +137,8 @@ final class CaptureOutputPipeline {
                     message = (copied ? "图片已复制" : "图片已贴到桌面") + "，保存失败，请在设置中更换目录"
                 }
             }
-            if recording, runner.status.isRunning,
-                !SettingsAppExclusionChecker(settingsService: settings).isExcluded(source)
+            if recording, runner.status.isRunning, session == runner.session,
+                !sources.contains(where: checker.isExcluded)
             {
                 do {
                     if try await archive.record(
@@ -161,11 +161,9 @@ final class CaptureOutputPipeline {
     @discardableResult
     func publish(_ png: Data, expected: Int) -> Bool {
         guard board.changeCount == expected else { return false }
-        let item = NSPasteboardItem()
-        guard item.setData(png, forType: .png) else { return false }
-        board.clearContents()
-        guard board.writeObjects([item]) else { return false }
-        runner.acknowledgeWrite(changeCount: board.changeCount)
+        let revision = board.clearContents()
+        guard board.setData(png, forType: .png) else { return false }
+        runner.acknowledgeWrite(changeCount: revision)
         return true
     }
 }

@@ -50,20 +50,12 @@ public final class ClipService {
             return result
         }
 
-        if var existing = try store.item(contentHash: newItem.contentHash) {
-            existing.updatedAt = now
-            existing.lastCopiedAt = now
-            existing.copyCount += 1
-            existing.sourceAppName = sourceAppName ?? existing.sourceAppName
-            existing.sourceBundleID = sourceBundleID ?? existing.sourceBundleID
-            try store.save(existing)
-            try cleanup(maxHistoryCount: settings?.maxHistoryCount ?? maxHistoryCount)
-            return .accepted(existing)
-        }
-
-        try store.save(newItem)
-        try cleanup(maxHistoryCount: settings?.maxHistoryCount ?? maxHistoryCount)
-        return .accepted(newItem)
+        let item = try store.recordCopy(
+            hash: newItem.contentHash, source: SourceApplication(name: sourceAppName, bundleID: sourceBundleID),
+            at: now, limit: settings?.maxHistoryCount ?? maxHistoryCount
+        ) { newItem }
+        sweepImages()
+        return .accepted(item)
     }
 
     @discardableResult
@@ -81,51 +73,43 @@ public final class ClipService {
             return .skipped(.tooLong)
         }
 
+        defer { sweepImages() }
         let contentHash = processor.hash(for: image.data)
-        if var existing = try store.item(contentHash: contentHash) {
-            existing.updatedAt = now
-            existing.lastCopiedAt = now
-            existing.copyCount += 1
-            existing.sourceAppName = sourceAppName ?? existing.sourceAppName
-            existing.sourceBundleID = sourceBundleID ?? existing.sourceBundleID
-            try store.save(existing)
-            try cleanup(maxHistoryCount: settingsProvider?().maxHistoryCount ?? maxHistoryCount)
-            return .accepted(existing)
+        let item = try store.recordCopy(
+            hash: contentHash, source: SourceApplication(name: sourceAppName, bundleID: sourceBundleID),
+            at: now, limit: settingsProvider?().maxHistoryCount ?? maxHistoryCount
+        ) {
+            guard let imageStore else {
+                throw ClipServiceError.imageStoreUnavailable
+            }
+
+            let storedImage = try imageStore.saveImage(
+                data: image.data,
+                contentHash: contentHash,
+                fileExtension: image.fileExtension
+            )
+            let metadata = ImageClipMetadata(
+                relativePath: storedImage.relativePath,
+                pasteboardType: image.pasteboardType,
+                fileExtension: image.fileExtension,
+                byteCount: storedImage.byteCount,
+                width: image.width,
+                height: image.height
+            )
+
+            return ClipItem(
+                id: "clip_\(contentHash.prefix(12))",
+                content: imageSummary(for: image, byteCount: storedImage.byteCount),
+                contentHash: contentHash,
+                contentType: .image,
+                sourceAppName: sourceAppName,
+                sourceBundleID: sourceBundleID,
+                createdAt: now,
+                updatedAt: now,
+                lastCopiedAt: now,
+                metadataJSON: try metadata.encodedJSONString()
+            )
         }
-
-        guard let imageStore else {
-            throw ClipServiceError.imageStoreUnavailable
-        }
-
-        let storedImage = try imageStore.saveImage(
-            data: image.data,
-            contentHash: contentHash,
-            fileExtension: image.fileExtension
-        )
-        let metadata = ImageClipMetadata(
-            relativePath: storedImage.relativePath,
-            pasteboardType: image.pasteboardType,
-            fileExtension: image.fileExtension,
-            byteCount: storedImage.byteCount,
-            width: image.width,
-            height: image.height
-        )
-
-        let item = ClipItem(
-            id: "clip_\(contentHash.prefix(12))",
-            content: imageSummary(for: image, byteCount: storedImage.byteCount),
-            contentHash: contentHash,
-            contentType: .image,
-            sourceAppName: sourceAppName,
-            sourceBundleID: sourceBundleID,
-            createdAt: now,
-            updatedAt: now,
-            lastCopiedAt: now,
-            metadataJSON: try metadata.encodedJSONString()
-        )
-
-        try store.save(item)
-        try cleanup(maxHistoryCount: settingsProvider?().maxHistoryCount ?? maxHistoryCount)
         return .accepted(item)
     }
 
@@ -159,12 +143,7 @@ public final class ClipService {
 
     @discardableResult
     public func delete(id: String) throws -> Bool {
-        let item = try store.item(id: id)
-        let deleted = try store.delete(id: id)
-        if deleted, let item {
-            try deleteImageAssetIfNeeded(for: item)
-        }
-        return deleted
+        try remove(.id(id)) > 0
     }
 
     @discardableResult
@@ -172,19 +151,7 @@ public final class ClipService {
         olderThan cutoff: Date? = nil,
         includePinned: Bool = false
     ) throws -> Int {
-        let candidates = try store.allItems().filter { item in
-            if !includePinned && item.isPinned {
-                return false
-            }
-
-            if let cutoff {
-                return item.lastCopiedAt < cutoff
-            }
-
-            return true
-        }
-
-        return try delete(candidates)
+        try remove(.clear(olderThan: cutoff, includePinned: includePinned))
     }
 
     public func search(query: String, limit: Int) throws -> [ClipItem] {
@@ -197,45 +164,30 @@ public final class ClipService {
 
     @discardableResult
     public func setPinned(id: String, isPinned: Bool) throws -> ClipItem? {
-        guard var item = try store.item(id: id) else {
-            return nil
-        }
-
-        item.isPinned = isPinned
-        item.updatedAt = Date()
-        try store.save(item)
-        return item
+        try store.setPinned(id: id, isPinned: isPinned, at: Date())
     }
 
     @discardableResult
     public func recordPaste(id: String, now: Date = Date()) throws -> ClipItem? {
-        guard var item = try store.item(id: id) else {
-            return nil
-        }
-
-        item.pasteCount += 1
-        item.lastPastedAt = now
-        item.updatedAt = now
-        try store.save(item)
-        return item
+        try store.recordPaste(id: id, at: now)
     }
 
     @discardableResult
     public func cleanup(maxHistoryCount: Int? = nil) throws -> Int {
         let limit = max(0, maxHistoryCount ?? settingsProvider?().maxHistoryCount ?? self.maxHistoryCount)
-        let overflowCount = max(0, try store.unpinnedItemCount() - limit)
-        guard overflowCount > 0 else { return 0 }
-        return try delete(store.oldestUnpinnedItems(limit: overflowCount))
+        return try remove(.overflow(limit: limit))
     }
 
-    private func delete(_ items: [ClipItem]) throws -> Int {
-        var deletedCount = 0
-        for item in items {
-            if try delete(id: item.id) {
-                deletedCount += 1
-            }
-        }
-        return deletedCount
+    private func remove(_ selection: ClipRemoval) throws -> Int {
+        let count = try store.remove(selection)
+        sweepImages()
+        return count
+    }
+
+    // Rows have committed. A file error must never cause a copy to be counted twice.
+    // The durable queue retries on the next mutation or storage open.
+    private func sweepImages() {
+        if let imageStore { try? store.flushDeletedImages(using: imageStore) }
     }
 
     private func imageSummary(for image: ClipboardImageContent, byteCount: Int) -> String {
@@ -246,17 +198,4 @@ public final class ClipService {
         parts.append("\(byteCount) bytes")
         return parts.joined(separator: " - ")
     }
-
-    private func deleteImageAssetIfNeeded(for item: ClipItem) throws {
-        guard item.contentType == .image,
-              let metadataJSON = item.metadataJSON,
-              let imageStore
-        else {
-            return
-        }
-
-        let metadata = try ImageClipMetadata(jsonString: metadataJSON)
-        try imageStore.deleteImage(relativePath: metadata.relativePath)
-    }
-
 }
