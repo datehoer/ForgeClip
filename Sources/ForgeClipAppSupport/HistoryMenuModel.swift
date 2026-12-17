@@ -53,7 +53,8 @@ public final class HistoryMenuModel: ObservableObject {
     @Published public private(set) var items: [HistoryMenuItem] = []
     @Published public private(set) var selectedItemID: String?
     @Published public private(set) var canLoadMore: Bool = false
-    @Published public private(set) var totalItemCount: Int = 0
+    @Published public private(set) var counts = ClipCounts()
+    public var totalItemCount: Int { counts.total }
     @Published public private(set) var lastErrorMessage: String?
 
     private let clipService: ClipService
@@ -233,10 +234,8 @@ public final class HistoryMenuModel: ObservableObject {
     private func load(query: String, reset: Bool) {
         do {
             let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            let matchingCount = trimmedQuery.isEmpty
-                ? try clipService.count()
-                : try clipService.count(query: trimmedQuery)
-            totalItemCount = matchingCount
+            if reset { counts = try clipService.counts(query: trimmedQuery) }
+            let matchingCount = counts.total
 
             let offset = reset ? 0 : items.count
             let loadableCount = min(limit, matchingCount)
@@ -273,7 +272,7 @@ public final class HistoryMenuModel: ObservableObject {
                 items = []
                 selectedItemID = nil
                 canLoadMore = false
-                totalItemCount = 0
+                counts = ClipCounts()
             }
             lastErrorMessage = "无法加载历史记录：\(String(describing: type(of: error)))"
         }

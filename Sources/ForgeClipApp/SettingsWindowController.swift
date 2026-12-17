@@ -10,6 +10,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func show(model: SettingsEditorModel, databasePath: String) {
         NSApp.setActivationPolicy(.accessory)
         let window = window ?? makeWindow(model: model, databasePath: databasePath)
+        if window.isMiniaturized { window.deminiaturize(nil) }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
@@ -25,17 +26,20 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow(model: SettingsEditorModel, databasePath: String) -> NSWindow {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: ForgeClipMetrics.settingsWidth, height: 520),
-            styleMask: [.titled, .closable, .miniaturizable],
+            contentRect: NSRect(x: 0, y: 0, width: ForgeClipMetrics.settingsWidth, height: 540),
+            styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView, .resizable],
             backing: .buffered,
             defer: false
         )
         window.delegate = self
         window.title = "ForgeClip 设置"
         window.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
-        window.contentViewController = NSHostingController(
+        let host = NSHostingController(
             rootView: SettingsView(model: model, databasePath: databasePath)
         )
+        host.sizingOptions = []
+        window.contentViewController = host
+        installStudioChrome(window, size: CGSize(width: ForgeClipMetrics.settingsWidth, height: 540))
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.collectionBehavior = [.moveToActiveSpace]

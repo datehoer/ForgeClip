@@ -1,99 +1,143 @@
 import ForgeClipAppSupport
-import ServiceManagement
 @preconcurrency import KeyboardShortcuts
+import ServiceManagement
 import SwiftUI
+
+enum SettingsTab: String, CaseIterable {
+    case general = "通用"
+    case capture = "截图与贴图"
+    case privacy = "隐私与安全"
+    case developer = "开发者与 CLI"
+    var art: String {
+        switch self {
+        case .general: "general"
+        case .capture: "capture"
+        case .privacy: "privacy"
+        case .developer: "dev"
+        }
+    }
+}
 
 struct SettingsView: View {
     @ObservedObject var model: SettingsEditorModel
     var databasePath: String
-    @State private var selectedTab: SettingsTab = .general
+    @State var selectedTab: SettingsTab = .general
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                StudioLights(settings: true).frame(width: 46, height: 22).padding(.bottom, 2)
+                Text("ForgeClip 设置").font(.system(size: 14, weight: .semibold)).padding(.leading, 6)
+                Text("Local-First v2.0").font(.system(size: 10, design: .monospaced)).foregroundStyle(Studio.muted)
+                    .padding(.leading, 6).padding(.bottom, 10)
+                ForEach(SettingsTab.allCases, id: \.self) { tab in
+                    let current = selectedTab == tab
+                    Button {
+                        selectedTab = tab
+                    } label: {
+                        HStack(spacing: 8) {
+                            StudioIcon(tab.art + (current ? "Selected" : "Nav"))
+                            Text(tab.rawValue)
+                            Spacer()
+                        }.padding(.horizontal, 10).frame(height: 32)
+                            .foregroundStyle(current ? Studio.primary : Studio.secondary)
+                            .studioBox(
+                                current ? Studio.selection : .clear, stroke: current ? Studio.accent : .clear
+                            )
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityAddTraits(current ? .isSelected : [])
+                }
+                Spacer()
+                HStack(spacing: 6) {
+                    StudioIcon("lock")
+                    Text("纯本机离线存储").font(.system(size: 11)).foregroundStyle(Studio.secondary)
+                    Spacer()
+                }.padding(.horizontal, 10).frame(height: 32).studioBox(Studio.surface)
+            }.padding(.horizontal, 12).padding(.top, 13).padding(.bottom, 14).frame(width: 192).background(
+                Studio.canvas)
             Divider()
-
-            ScrollView {
-                Group {
-                    switch selectedTab {
-                    case .general:
-                        GeneralSettingsPane(model: model)
-                    case .capture:
-                        CaptureSettings()
-                    case .privacy:
-                        PrivacySettingsPane(model: model)
-                    case .developer:
-                        DeveloperSettingsPane(databasePath: databasePath)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 20)
-                .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(selectedTab.rawValue).font(.system(size: 16, weight: .semibold))
+                    .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 16)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        switch selectedTab {
+                        case .general: GeneralSettingsPane(model: model)
+                        case .capture: CaptureSettings()
+                        case .privacy: PrivacySettingsPane(model: model)
+                        case .developer: DeveloperSettingsPane(databasePath: databasePath)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 24).padding(.bottom, 6)
+                }.scrollContentBackground(.hidden).background(Studio.window).id(selectedTab)
+                Divider()
+                Text(model.lastErrorMessage ?? "所有设置更改即时生效，无需手动保存")
+                    .font(.system(size: 11)).foregroundStyle(
+                        model.lastErrorMessage == nil ? Studio.muted : Studio.danger
+                    )
+                    .frame(height: 33).padding(.horizontal, 24)
             }
-
-            SettingsActionBar(model: model)
-        }
-        .frame(width: ForgeClipMetrics.settingsWidth, height: 520)
-        .background(ForgeClipStyle.window)
-        .tint(ForgeClipStyle.primary)
+        }.background(Studio.window).font(.system(size: 12)).foregroundStyle(Studio.primary)
+            .toggleStyle(StudioSwitch()).buttonStyle(StudioButton()).tint(Studio.accent).ignoresSafeArea()
     }
+}
 
-    private var header: some View {
-        HStack(spacing: 20) {
-            Text("ForgeClip")
-                .font(.system(size: 17, weight: .semibold))
-
+struct SettingsCard<Content: View>: View {
+    let title: String
+    let content: Content
+    init(_ title: String = "", @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !title.isEmpty {
+                Text(title).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Studio.secondary)
+            }
+            VStack(alignment: .leading, spacing: 10) { content }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 15).padding(.vertical, 13)
+                .studioBox(Studio.surface, radius: 10)
+        }
+    }
+}
+struct SettingLabel: View {
+    let title: String
+    let note: String
+    var mono = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).fontWeight(.medium)
+            Text(note).font(.system(size: 11, design: mono ? .monospaced : .default)).foregroundStyle(Studio.muted)
+                .lineLimit(mono ? 1 : 2).truncationMode(.middle)
+        }
+    }
+}
+private struct LimitField: View {
+    let title: String
+    let note: String
+    let unit: String
+    @Binding var value: String
+    let apply: () -> Void
+    @FocusState private var editing: Bool
+    var body: some View {
+        HStack {
+            SettingLabel(title: title, note: note)
             Spacer()
-
-            Picker("设置分类", selection: $selectedTab) {
-                ForEach(SettingsTab.allCases) { tab in
-                    Label(tab.title, systemImage: tab.systemImage)
-                        .tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 425)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 20)
-        .background(ForgeClipStyle.window)
-    }
-}
-
-private enum SettingsTab: CaseIterable, Identifiable {
-    case general
-    case capture
-    case privacy
-    case developer
-
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .capture: return "截图"
-        case .general:
-            return "通用"
-        case .privacy:
-            return "隐私"
-        case .developer:
-            return "开发者"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .capture: return "camera.viewfinder"
-        case .general:
-            return "gearshape"
-        case .privacy:
-            return "lock.shield"
-        case .developer:
-            return "terminal"
+            HStack(spacing: 6) {
+                TextField(title, text: $value).textFieldStyle(.plain).focused($editing).multilineTextAlignment(
+                    .trailing
+                )
+                .font(.system(size: 12, design: .monospaced)).frame(
+                    width: max(34, CGFloat(min(12, value.count)) * 8)
+                )
+                .onSubmit { editing = false }
+                .onChange(of: editing) { _, active in if !active { apply() } }
+                .onDisappear { if editing { apply() } }
+                Text(unit).font(.system(size: 11)).foregroundStyle(Studio.muted)
+            }.padding(.horizontal, 10).frame(height: 28).studioBox(Studio.elevated)
         }
     }
 }
-
 private struct GeneralSettingsPane: View {
     @ObservedObject var model: SettingsEditorModel
     @AppStorage(MenuBarMode.defaultsKey) private var mode: MenuBarMode = .minimal
@@ -102,72 +146,63 @@ private struct GeneralSettingsPane: View {
     @State private var loginBusy = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            SettingsSection(title: "启动与显示") {
-                Toggle("登录时在后台启动", isOn: Binding(get: { model.launchAtLogin }, set: { value in
-                    loginBusy = true
-                    Task { @MainActor in
-                        defer { loginBusy = false }
-                        do {
-                            if value { try SMAppService.mainApp.register() }
-                            else { try await SMAppService.mainApp.unregister() }
-                            loginMessage = SMAppService.mainApp.status == .requiresApproval
-                                ? "请在系统设置的登录项中确认。" : ""
-                        } catch { loginMessage = "无法更改登录项，请将应用放入应用程序目录后重试。" }
-                        model.launchAtLogin = SMAppService.mainApp.status == .enabled
-                        _ = model.saveImmediateChanges()
-                    }
-                }))
-                .disabled(loginBusy)
-                .onAppear { model.launchAtLogin = SMAppService.mainApp.status == .enabled }
-                if !loginMessage.isEmpty { Text(loginMessage).foregroundStyle(.secondary) }
+        SettingsCard {
+            Toggle(
+                "登录时在后台启动",
+                isOn: Binding(
+                    get: { model.launchAtLogin },
+                    set: { value in
+                        loginBusy = true
+                        Task { @MainActor in
+                            defer { loginBusy = false }
+                            do {
+                                if value {
+                                    try SMAppService.mainApp.register()
+                                } else {
+                                    try await SMAppService.mainApp.unregister()
+                                }
+                                loginMessage =
+                                    SMAppService.mainApp.status == .requiresApproval
+                                    ? "请在系统设置的登录项中确认。" : ""
+                            } catch { loginMessage = "无法更改登录项，请将应用放入应用程序目录后重试。" }
+                            model.launchAtLogin = SMAppService.mainApp.status == .enabled
+                            _ = model.saveImmediateChanges()
+                        }
+                    })
+            )
+            .frame(minHeight: 26).disabled(loginBusy)
+            .onAppear { model.launchAtLogin = SMAppService.mainApp.status == .enabled }
+            if !loginMessage.isEmpty { Text(loginMessage).foregroundStyle(.secondary) }
+        }
+        SettingsCard("菜单栏模式") {
+            StudioSegments(
+                values: MenuBarMode.allCases, selected: $mode, disabled: historyKey == nil ? .hidden : nil
+            ) {
+                $0 == .minimal ? "极简（默认）" : $0.title
             }
-            SettingsSection(title: "菜单栏模式") {
-                Picker("菜单栏模式", selection: $mode) {
-                    ForEach(MenuBarMode.allCases) { choice in
-                        Text(choice == .minimal ? "极简（默认）" : choice.title)
-                            .tag(choice)
-                            .disabled(choice == .hidden && historyKey == nil)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                Text(modeExplanation)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                if historyKey == nil {
-                    Text("请先设置打开历史面板的快捷键，才能隐藏图标。")
-                        .font(.caption).foregroundStyle(ForgeClipStyle.warning)
-                }
-            }
-            SettingsSection(title: "全局快捷键") {
-                SettingsShortcutRow {
+            Text(modeExplanation).foregroundStyle(Studio.secondary)
+            if historyKey == nil { Text("请先设置历史快捷键，才能隐藏图标。").foregroundStyle(Studio.amber) }
+        }
+        SettingsCard("全局快捷键") {
+            HStack {
+                Text("打开历史面板")
+                Spacer()
+                CaptureShortcutRecorder(name: .showHistoryPanel) {
                     historyKey = KeyboardShortcuts.Name.showHistoryPanel.shortcut?.description
-                }
-                Text("三种模式共用快捷键。截图和贴图的快捷键可在「截图」中修改。")
-                    .font(.caption).foregroundStyle(.secondary)
+                }.frame(width: 104, height: 26)
             }
-            SettingsSection(title: "历史记录") {
-                SettingsInputRow(
-                    title: "最多保留记录",
-                    subtitle: "超过上限时，从最旧的未置顶记录开始清理。",
-                    value: $model.maxHistoryCountText,
-                    suffix: "条",
-                    onCommit: { _ = model.save() }
-                )
-
-                SettingsInputRow(
-                    title: "单条文本长度上限",
-                    subtitle: "超过上限的文本不会进入历史记录。",
-                    value: $model.maxContentLengthText,
-                    suffix: "字符",
-                    onCommit: { _ = model.save() }
-                )
+            Text("三种模式共用快捷键。截图和贴图的快捷键可在「截图与贴图」中修改。").font(.system(size: 11)).foregroundStyle(Studio.secondary)
+        }
+        SettingsCard("历史存储策略") {
+            LimitField(title: "最多保留记录", note: "超过上限时清理最旧的未置顶记录", unit: "条", value: $model.maxHistoryCountText) {
+                model.save()
             }
-
+            Divider()
+            LimitField(title: "单条文本长度上限", note: "超过上限的文本将跳过记录", unit: "字符", value: $model.maxContentLengthText) {
+                model.save()
+            }
         }
     }
-
     private var modeExplanation: String {
         switch mode {
         case .minimal: "左键直接截图，右键或按住 Control 点按打开工具菜单。"
@@ -179,277 +214,94 @@ private struct GeneralSettingsPane: View {
 
 private struct PrivacySettingsPane: View {
     @ObservedObject var model: SettingsEditorModel
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            SettingsSection(title: "敏感内容") {
-                SettingsToggleRow(
-                    title: "启用敏感内容检测",
-                    subtitle: "识别类似令牌、密码和私钥的文本。",
-                    value: $model.enableSensitiveDetection,
-                    onChange: { _ = model.saveImmediateChanges() }
-                )
-
-                SettingsToggleRow(
-                    title: "仍然记录敏感内容",
-                    subtitle: "开启后，命中的内容也会保存在本地历史记录中。",
-                    value: $model.recordSensitiveContent,
-                    onChange: { _ = model.saveImmediateChanges() }
-                )
-            }
-
-            SettingsSection(title: "排除的应用") {
-                VStack(alignment: .leading, spacing: 12) {
-                    if model.excludedBundleIDs.isEmpty {
-                        Text("暂无排除的应用")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, minHeight: 80, alignment: .center)
-                            .background(ForgeClipStyle.surfaceHigh.opacity(0.58), in: RoundedRectangle(cornerRadius: 10))
-                    } else {
-                        VStack(spacing: 6) {
-                            ForEach(model.excludedBundleIDs, id: \.self) { bundleID in
-                                HStack(spacing: 10) {
-                                    Image(systemName: "app.dashed")
-                                        .font(.system(size: 14, weight: .medium))
-                                        .foregroundStyle(.secondary)
-
-                                    Text(bundleID)
-                                        .font(.system(size: 12, design: .monospaced))
-                                        .lineLimit(1)
-                                        .truncationMode(.middle)
-
-                                    Spacer()
-
-                                    ForgeIconButton(title: "移除", systemImage: "trash", tint: ForgeClipStyle.danger) {
-                                        model.removeExcludedBundleID(bundleID)
-                                        _ = model.saveImmediateChanges()
-                                    }
-                                }
-                                .padding(.horizontal, 12)
-                                .frame(height: 38)
-                                .background(ForgeClipStyle.surfaceHigh.opacity(0.58), in: RoundedRectangle(cornerRadius: 9))
-                            }
-                        }
+        SettingsCard("敏感内容保护") {
+            Toggle(isOn: $model.enableSensitiveDetection) {
+                SettingLabel(title: "启用敏感内容检测", note: "自动识别 API Token、密码、SSH 私钥等敏感文本")
+            }.onChange(of: model.enableSensitiveDetection) { _, _ in model.saveImmediateChanges() }
+            Divider()
+            Toggle(isOn: $model.recordSensitiveContent) {
+                SettingLabel(title: "仍然记录命中的敏感内容", note: "关闭时直接跳过，不写入本地 SQLite 历史库")
+            }.onChange(of: model.recordSensitiveContent) { _, _ in model.saveImmediateChanges() }
+        }
+        SettingsCard("排除的应用 (Bundle ID)") {
+            ForEach(model.excludedBundleIDs, id: \.self) { id in
+                HStack {
+                    SettingLabel(title: appName(id), note: id, mono: true)
+                    Spacer()
+                    Button {
+                        model.removeExcludedBundleID(id)
+                        model.saveImmediateChanges()
+                    } label: {
+                        StudioIcon("trash").frame(width: 24, height: 26)
                     }
-
-                    HStack(spacing: 8) {
-                        TextField("输入 Bundle ID", text: $model.newExcludedBundleID)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 13, design: .monospaced))
-                            .padding(.horizontal, 10)
-                            .frame(height: 34)
-                            .background(ForgeClipStyle.surface, in: RoundedRectangle(cornerRadius: 6))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .stroke(ForgeClipStyle.borderControl, lineWidth: 1)
-                            }
-
-                        Button {
-                            if model.addExcludedBundleID() {
-                                _ = model.saveImmediateChanges()
-                            }
-                        } label: {
-                            Label("添加", systemImage: "plus")
-                        }
-                        .buttonStyle(.bordered)
-                    }
+                    .buttonStyle(.plain).help("取消排除 \(id)").accessibilityLabel("取消排除 \(id)")
                 }
+                if id != model.excludedBundleIDs.last { Divider() }
+            }
+            HStack {
+                TextField("输入 Bundle ID，如 com.example.app", text: $model.newExcludedBundleID)
+                    .textFieldStyle(.plain).font(.system(size: 11, design: .monospaced)).padding(.horizontal, 10)
+                    .frame(height: 30).studioBox(Studio.elevated)
+                    .onSubmit(add)
+                Button("添加排除", action: add).buttonStyle(StudioButton(primary: true))
             }
         }
     }
+    private func add() { if model.addExcludedBundleID() { model.saveImmediateChanges() } }
+    private func appName(_ id: String) -> String {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+            return url.deletingPathExtension().lastPathComponent
+        }
+        let known = [
+            "com.1password.1password": "1Password", "com.agilebits.onepassword7": "1Password 7",
+            "com.bitwarden.desktop": "Bitwarden", "com.apple.loginwindow": "登录窗口",
+        ]
+        return known[id] ?? id.split(separator: ".").last.map(String.init) ?? id
+    }
 }
-
 private struct DeveloperSettingsPane: View {
     var databasePath: String
-
-    private let commands: [(String, String)] = [
+    private let examples = [
         ("最近记录", "forgeclip recent --limit 10 --json"),
-        ("搜索记录", "forgeclip search <关键词> --json"),
-        ("读取记录", "forgeclip get <记录 ID> --json"),
-        ("置顶 / 取消置顶", "forgeclip pin <记录 ID> / forgeclip unpin <记录 ID>"),
-        ("删除记录", "forgeclip delete <记录 ID>"),
-        ("清理旧记录", "forgeclip clear --older-than 30d")
+        ("全文检索", "forgeclip search \"SQLite\" --json"),
+        ("原始输出", "forgeclip get <id> --raw"),
+        ("置顶记录", "forgeclip pin <id>"),
+        ("取消置顶", "forgeclip unpin <id>"),
+        ("删除记录", "forgeclip delete <id>"),
+        ("定期清理", "forgeclip clear --older-than 30d"),
     ]
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            SettingsSection(title: "命令行工具") {
-                Text("CLI 与 ForgeClip App 使用同一份本地历史记录。记录 ID 可从 recent 或 search 的 JSON 结果中获取。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                ForEach(commands, id: \.0) { command in
-                    HStack(alignment: .firstTextBaseline, spacing: 18) {
-                        Text(command.0)
-                            .font(.system(size: 13))
-                            .frame(width: 104, alignment: .leading)
-                        Text(command.1)
-                            .font(.system(size: 12, design: .monospaced))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+        SettingsCard("命令行接口（供 Agent 与终端脚本调用）") {
+            ForEach(examples, id: \.0) { title, command in
+                HStack(spacing: 8) {
+                    Text(title).foregroundStyle(Studio.secondary).frame(width: 64, alignment: .leading)
+                    Text(command).font(.system(size: 11, design: .monospaced)).foregroundStyle(Studio.running)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                        .studioBox(Studio.elevated, radius: 4)
+                    copy(command)
                 }
+                if command != examples.last?.1 { Divider() }
             }
-
-            SettingsSection(title: "本地数据") {
-                SettingsRowText(title: "数据库位置", subtitle: "剪贴板内容仅保存在本机。")
-                Text(databasePath.isEmpty ? "尚未确定" : databasePath)
-                    .font(.system(size: 12, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-                    .background(ForgeClipStyle.surfaceLow, in: RoundedRectangle(cornerRadius: 6))
-            }
+        }
+        SettingsCard("本地 SQLite 数据库") {
+            HStack {
+                Text((databasePath as NSString).abbreviatingWithTildeInPath).font(
+                    .system(size: 11, design: .monospaced)
+                )
+                .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                Spacer()
+                copy(databasePath, icon: "copyAccent")
+            }.padding(.horizontal, 10).frame(height: 33).studioBox(Studio.elevated)
         }
     }
-}
-
-private struct SettingsSection<Content: View>: View {
-    var title: String
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(spacing: 12) {
-                content
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ForgeClipStyle.surfaceRaised, in: RoundedRectangle(cornerRadius: 8))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(ForgeClipStyle.outline, lineWidth: 1)
-            }
-        }
-    }
-}
-
-private struct SettingsInputRow: View {
-    var title: String
-    var subtitle: String
-    @Binding var value: String
-    var suffix: String
-    var onCommit: () -> Void
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 24) {
-            SettingsRowText(title: title, subtitle: subtitle)
-
-            HStack(spacing: 8) {
-                TextField(title, text: $value)
-                    .textFieldStyle(.plain)
-                    .focused($isFocused)
-                    .onSubmit(onCommit)
-                    .onChange(of: isFocused) { wasFocused, focused in
-                        if wasFocused && !focused { onCommit() }
-                    }
-                    .multilineTextAlignment(.trailing)
-                    .font(.system(size: 13, design: .monospaced))
-                    .frame(width: 72)
-
-                Text(suffix)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background(ForgeClipStyle.surface, in: RoundedRectangle(cornerRadius: 6))
-            .overlay {
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(ForgeClipStyle.borderControl, lineWidth: 1)
-            }
-        }
-    }
-}
-
-private struct SettingsShortcutRow: View {
-    let changed: () -> Void
-    var body: some View {
-        HStack(alignment: .center, spacing: 24) {
-            SettingsRowText(
-                title: "打开历史面板",
-                subtitle: "在其他应用中也可以使用此快捷键。"
-            )
-
-            CaptureShortcutRecorder(name: .showHistoryPanel, onShortcutChange: changed)
-                .frame(width: 132)
-        }
-    }
-}
-
-private struct SettingsToggleRow: View {
-    var title: String
-    var subtitle: String
-    @Binding var value: Bool
-    var onChange: () -> Void
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 24) {
-            SettingsRowText(title: title, subtitle: subtitle)
-
-            Toggle(title, isOn: $value)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .onChange(of: value) { _, _ in onChange() }
-        }
-    }
-}
-
-private struct SettingsRowText: View {
-    var title: String
-    var subtitle: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.system(size: 13))
-            Text(subtitle)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private struct SettingsActionBar: View {
-    @ObservedObject var model: SettingsEditorModel
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Group {
-                if let error = model.lastErrorMessage {
-                    Text(error)
-                        .foregroundStyle(ForgeClipStyle.danger)
-                } else if let saved = model.lastSavedMessage {
-                    Text(saved)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .font(.caption)
-            .lineLimit(1)
-            .truncationMode(.tail)
-
-            Spacer()
-
-            Text("设置更改后自动应用")
-                .font(.system(size: 11))
-                .foregroundStyle(ForgeClipStyle.inkSecondary)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
-        .background(ForgeClipStyle.window)
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(ForgeClipStyle.outline.opacity(0.34))
-                .frame(height: 1)
-        }
+    private func copy(_ value: String, icon: String = "copy") -> some View {
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(value, forType: .string)
+        } label: {
+            StudioIcon(icon).frame(width: 16, height: 20)
+        }.buttonStyle(.plain).help("复制 \(value)").accessibilityLabel("复制 \(value)")
     }
 }

@@ -1,6 +1,14 @@
 import Foundation
 
+public struct ClipCounts: Equatable {
+    public var byType: [ClipContentType: Int] = [:]
+    public var pinned = 0
+    public var total: Int { byType.values.reduce(0, +) }
+    public init() {}
+}
+
 public protocol ClipStore {
+    func counts(query: String) throws -> ClipCounts
     func allItems() throws -> [ClipItem]
     func itemCount() throws -> Int
     func unpinnedItemCount() throws -> Int
@@ -17,6 +25,16 @@ public protocol ClipStore {
 }
 
 public extension ClipStore {
+    func counts(query: String) throws -> ClipCounts {
+        var result = ClipCounts()
+        let items = try query.isEmpty ? allItems() : searchItems(query: query, limit: Int.max, offset: 0)
+        for item in items {
+            result.byType[item.contentType, default: 0] += 1
+            if item.isPinned { result.pinned += 1 }
+        }
+        return result
+    }
+
     func latestCopies(limit: Int) throws -> [ClipItem] {
         guard limit > 0 else { return [] }
         return Array(try allItems().sorted {

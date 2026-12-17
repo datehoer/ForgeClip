@@ -1,0 +1,7 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="36" height="20" viewBox="0 0 36 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Toggle">
+<path d="M0 10C0 4.47715 4.47715 0 10 0H26C31.5228 0 36 4.47715 36 10V10C36 15.5228 31.5228 20 26 20H10C4.47715 20 0 15.5228 0 10V10Z" fill="#222736"/>
+<path d="M10 0.5H26C31.2467 0.5 35.5 4.7533 35.5 10C35.5 15.2467 31.2467 19.5 26 19.5H10C4.7533 19.5 0.5 15.2467 0.5 10C0.5 4.7533 4.7533 0.5 10 0.5Z" stroke="white" stroke-opacity="0.1"/>
+<circle id="Ellipse" cx="11" cy="10" r="8" fill="white"/>
+</g>
+</svg>

@@ -103,14 +103,14 @@ struct LiveRegionTests {
         }
         let compactWidth = bar.frame.width
         let tools = bar.arrangedSubviews.compactMap { $0 as? CaptureButton }
-        #expect(compactWidth < 500)
+        #expect(compactWidth == 606 && bar.frame.height == 48)
         let arrow = try #require(tools.first { $0.toolTip?.contains("箭头") == true })
         arrow.performClick(nil)
-        #expect(bar.frame.width > compactWidth && arrow.selectedTool)
+        #expect(bar.frame.width == compactWidth && arrow.selectedTool)
         try mouse(.leftMouseDown, 230, 220)
         try mouse(.leftMouseUp, 450, 200)
         #expect(requests.count == 2)
-        #expect(bar.frame.width > compactWidth + 100)
+        #expect(bar.frame.width == compactWidth && tools.count == 15)
         let copy = try #require(bar.arrangedSubviews.compactMap { $0 as? CaptureButton }.first { $0.primary })
         copy.performClick(nil)
         #expect(outputs == [second, second])

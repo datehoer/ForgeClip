@@ -57,24 +57,33 @@ public final class SQLiteClipStore: ClipStore {
     }
 
     public func searchItemCount(query: String) throws -> Int {
-        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalizedQuery.isEmpty else {
-            return try itemCount()
-        }
+        try counts(query: query).total
+    }
 
-        let pattern = "%\(Self.escapedLikePattern(normalizedQuery))%"
+    // Count all matching rows without fetching clipboard contents or decoding more pages.
+    public func counts(query: String) throws -> ClipCounts {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = "%\(Self.escapedLikePattern(term))%"
+        let predicate = term.isEmpty ? "" : """
+            WHERE content COLLATE NOCASE LIKE ? ESCAPE '\\'
+               OR content_type COLLATE NOCASE LIKE ? ESCAPE '\\'
+               OR source_app COLLATE NOCASE LIKE ? ESCAPE '\\'
+               OR source_bundle_id COLLATE NOCASE LIKE ? ESCAPE '\\'
+            """
         return try dbQueue.read { db in
-            try Int.fetchOne(
-                db,
-                sql: """
-                SELECT COUNT(*) FROM clips
-                WHERE content COLLATE NOCASE LIKE ? ESCAPE '\\'
-                   OR content_type COLLATE NOCASE LIKE ? ESCAPE '\\'
-                   OR source_app COLLATE NOCASE LIKE ? ESCAPE '\\'
-                   OR source_bundle_id COLLATE NOCASE LIKE ? ESCAPE '\\'
-                """,
-                arguments: [pattern, pattern, pattern, pattern]
-            ) ?? 0
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT content_type, COUNT(*) AS n, SUM(is_pinned) AS pinned FROM clips
+                \(predicate)
+                GROUP BY content_type
+                """, arguments: term.isEmpty ? [] : [pattern, pattern, pattern, pattern])
+            var result = ClipCounts()
+            for row in rows {
+                if let type = ClipContentType(rawValue: row["content_type"]) {
+                    result.byType[type] = row["n"]
+                }
+                result.pinned += row["pinned"] as Int
+            }
+            return result
         }
     }
 

@@ -28,23 +28,39 @@ struct CaptureShortcutRecorder: View {
     let name: KeyboardShortcuts.Name
     var onShortcutChange: (() -> Void)? = nil
     @State private var conflict = false
+    @State private var editing = false
     var body: some View {
-        KeyboardShortcuts.Recorder("", name: name) { value in
-            defer {
-                if name == .showHistoryPanel {
-                    _ = MenuBarMode.resolve(in: .standard, hasHistoryShortcut: name.shortcut != nil)
-                }
-                onShortcutChange?()
-                NotificationCenter.default.post(name: .forgeClipShortcutChanged, object: nil)
-            }
-            guard let value else { return }
-            let others = CaptureCommand.allCases.map(\.name) + [.showHistoryPanel]
-            if others.contains(where: { $0 != name && $0.shortcut == value }) {
-                name.shortcut = nil
-                conflict = true
-            }
+        Button {
+            editing = true
+        } label: {
+            Text(name.shortcut?.description ?? "点击录制")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(name.shortcut == nil ? Studio.muted : Studio.bright)
+                .frame(width: 104, height: 26).studioBox()
+        }.buttonStyle(.plain).popover(isPresented: $editing, arrowEdge: .bottom) {
+            VStack(spacing: 8) {
+                Text("录制快捷键").font(.headline)
+                KeyboardShortcuts.Recorder("", name: name, onChange: changed)
+                Text("点按输入框后按下组合键").font(.caption).foregroundStyle(.secondary)
+            }.padding(16)
         }
         .alert("与其他 ForgeClip 操作重复，请换一个组合键", isPresented: $conflict) { Button("好") {} }
+    }
+    private func changed(_ value: KeyboardShortcuts.Shortcut?) {
+        editing = false
+        defer {
+            if name == .showHistoryPanel {
+                _ = MenuBarMode.resolve(in: .standard, hasHistoryShortcut: name.shortcut != nil)
+            }
+            onShortcutChange?()
+            NotificationCenter.default.post(name: .forgeClipShortcutChanged, object: nil)
+        }
+        guard let value else { return }
+        let others = CaptureCommand.allCases.map(\.name) + [.showHistoryPanel]
+        if others.contains(where: { $0 != name && $0.shortcut == value }) {
+            name.shortcut = nil
+            conflict = true
+        }
     }
 }
 
@@ -57,61 +73,71 @@ struct CaptureSettings: View {
     @AppStorage("capture.disableRightCancel") private var disableRightCancel = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("截图与贴图").font(.headline)
-            Text("点击窗口或拖动框选。F 全屏，D 上次选区，方向键微调，⌥ 调整大小，⇧ 加速。回车复制，⌘S 保存，T 贴图，Esc 取消。").foregroundStyle(.secondary)
+        SettingsCard("输出与格式") {
             HStack {
-                Text("截图目录")
-                Text(folder.isEmpty ? "图片 / ForgeClip" : folder).lineLimit(1).truncationMode(.middle)
-                    .foregroundStyle(.secondary)
+                SettingLabel(
+                    title: "默认保存目录",
+                    note: folder.isEmpty
+                        ? "~/Pictures/ForgeClip" : (folder as NSString).abbreviatingWithTildeInPath, mono: true)
                 Spacer()
-                Button("选择…") {
+                if !folder.isEmpty { Button("恢复默认") { folder = "" } }
+                Button("选择目录…") {
                     let panel = NSOpenPanel()
                     panel.canChooseDirectories = true
                     panel.canChooseFiles = false
                     panel.canCreateDirectories = true
                     if panel.runModal() == .OK, let url = panel.url { folder = url.path }
                 }
-                Button("默认") { folder = "" }
             }
+            Divider()
             HStack {
-                Picker("保存格式", selection: $format) {
-                    Text("PNG").tag("png")
-                    Text("JPEG").tag("jpg")
-                    Text("TIFF").tag("tiff")
-                }.frame(width: 175)
-                if format == "jpg" {
+                Text("导出图片格式")
+                Spacer()
+                StudioSegments(values: ["png", "jpg", "tiff"], selected: $format, height: 26) {
+                    $0 == "jpg" ? "JPEG" : $0.uppercased()
+                }.frame(width: 146)
+            }
+            if format == "jpg" {
+                HStack {
                     Slider(value: $quality, in: 0.3...1) { Text("质量") }
                     Text(quality, format: .percent.precision(.fractionLength(0)))
                 }
-                Spacer()
-                Toggle("保存时同时复制", isOn: $both)
             }
             Divider()
+            Toggle(isOn: $both) {
+                SettingLabel(title: "保存时同时复制到剪贴板", note: "按下 ⌘S 导出文件时同时写入系统剪贴板与历史")
+            }
+        }
+        SettingsCard("全局截图快捷键") {
+            shortcuts([.region, .previous, .pasteImage, .visibility])
+        }
+        SettingsCard("其他快捷键") { shortcuts([.window, .display, .close]) }
+        SettingsCard("选区与贴图") {
             HStack {
-                Picker("双击选区", selection: $doubleClick) {
-                    Text("复制").tag("copy")
-                    Text("保存").tag("save")
-                    Text("贴到桌面").tag("pin")
-                    Text("无动作").tag("none")
-                }.frame(width: 214)
+                Text("双击选区")
                 Spacer()
-                Toggle("右键取消截图", isOn: Binding(get: { !disableRightCancel }, set: { disableRightCancel = !$0 }))
-            }
-            Text("全局快捷键").font(.headline)
-            ForEach(CaptureCommand.allCases, id: \.self) { command in
-                HStack {
-                    Text(command.rawValue)
-                    Spacer()
-                    CaptureShortcutRecorder(name: command.name).frame(width: 145)
-                }
+                StudioSegments(values: ["copy", "save", "pin", "none"], selected: $doubleClick, height: 28) {
+                    ["copy": "复制", "save": "保存", "pin": "贴到桌面", "none": "无动作"][$0] ?? $0
+                }.frame(width: 276)
             }
             Divider()
-            Text("贴图可拖动、滚轮缩放，按住 ⌥ 滚动调整透明度。右键操作，双击关闭。关闭贴图不会删除历史。").foregroundStyle(.secondary)
-            Text("首次截图需要屏幕录制权限。截图只在本机处理，文字敏感检测不会检查图像中的内容。请先遮盖敏感信息，再确认截图。").foregroundStyle(.secondary)
-            Button("打开屏幕录制设置与拖拽引导") {
-                ScreenPermissionGuide.shared.openSettings()
+            Toggle("右键取消截图", isOn: Binding(get: { !disableRightCancel }, set: { disableRightCancel = !$0 }))
+            Text("F 全屏，D 恢复选区，方向键微调，⌥ 调整大小，⇧ 加速。回车复制，⌘S 保存，T 贴图，Esc 取消。").foregroundStyle(Studio.secondary)
+            Text("拖动贴图可移动，滚轮缩放，按住 ⌥ 滚动调整透明度。双击关闭贴图会保留历史。").foregroundStyle(Studio.secondary)
+        }
+        SettingsCard("录屏权限") {
+            Text("截图只在本机处理。敏感内容检测只检查文本，请在截图中手动遮盖隐私信息。")
+            Button("打开屏幕录制设置与拖拽引导") { ScreenPermissionGuide.shared.openSettings() }
+        }
+    }
+    private func shortcuts(_ commands: [CaptureCommand]) -> some View {
+        ForEach(commands, id: \.self) { command in
+            HStack {
+                Text(command == .region ? "区域截图（拖动选区 / 点按窗口）" : command.rawValue)
+                Spacer()
+                CaptureShortcutRecorder(name: command.name).frame(width: 104, height: 26)
             }
+            if command != commands.last { Divider() }
         }
     }
 }

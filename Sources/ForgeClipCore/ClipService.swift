@@ -141,6 +141,10 @@ public final class ClipService {
         try store.recentItems(limit: limit, offset: offset)
     }
 
+    public func counts(query: String) throws -> ClipCounts {
+        try store.counts(query: query)
+    }
+
     public func count() throws -> Int {
         try store.itemCount()
     }

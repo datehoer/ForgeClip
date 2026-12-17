@@ -28,7 +28,7 @@ let package = Package(
                 "ForgeClipAppSupport",
                 .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts")
             ],
-            resources: [.copy("MenuAssets")]
+            resources: [.copy("MenuAssets"), .copy("StudioAssets")]
         ),
         .executableTarget(name: "forgeclip", dependencies: ["ForgeClipCore"]),
         .testTarget(name: "ForgeClipCaptureTests", dependencies: ["ForgeClipApp", "ForgeClipCore", "ForgeClipAppSupport"]),

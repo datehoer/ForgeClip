@@ -113,6 +113,7 @@ final class ForgeClipAppModel: ObservableObject {
                 runner: services.pollingRunner,
                 databasePath: resolvedPath,
                 openSettingsAction: { [weak self] in self?.showSettings() },
+                captureAction: { [weak self] in self?.runCaptureAction(.region) },
                 pinImageAction: { [weak self] item in self?.capture?.pinHistory(item) }
             )
             if startBackgroundServices {

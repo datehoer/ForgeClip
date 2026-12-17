@@ -31,15 +31,12 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     private let windows: [(CGRect, CGWindowID)]
     private let toolbar = NSStackView()
     private var toolButtons = [CaptureButton]()
-    private var styleDivider = NSView()
-    private var historyDivider = NSView()
     private var colorButton = CaptureButton()
-    private var widthButton = CaptureButton()
     private var undoButton = CaptureButton()
     private var redoButton = CaptureButton()
-    private var clearButton = CaptureButton()
     private let colors: [NSColor] = [
-        .systemRed, .systemOrange, .systemYellow, .systemGreen, .systemBlue, .white, .black,
+        NSColor(srgbRed: 251 / 255, green: 113 / 255, blue: 133 / 255, alpha: 1), .systemOrange, .systemYellow,
+        .systemGreen, .systemBlue, .white, .black,
     ]
     private var colorIndex = 0
     private var width: CGFloat = 3
@@ -154,43 +151,39 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
 
     private func makeToolbar() {
         toolbar.orientation = .horizontal
-        toolbar.spacing = 2
+        toolbar.spacing = 4
         toolbar.alignment = .centerY
-        toolbar.edgeInsets = NSEdgeInsets(top: 7, left: 7, bottom: 7, right: 7)
+        toolbar.edgeInsets = NSEdgeInsets(top: 8, left: 10, bottom: 8, right: 10)
         toolbar.wantsLayer = true
         toolbar.layer?.cornerRadius = 14
         toolbar.layer?.cornerCurve = .continuous
-        toolbar.layer?.backgroundColor = NSColor(srgbRed: 0.105, green: 0.12, blue: 0.14, alpha: 1).cgColor
+        toolbar.layer?.backgroundColor =
+            NSColor(srgbRed: 20 / 255, green: 23 / 255, blue: 31 / 255, alpha: 1).cgColor
         toolbar.layer?.borderWidth = 1
         toolbar.layer?.borderColor = NSColor.white.withAlphaComponent(0.15).cgColor
         toolbar.layer?.masksToBounds = false
         toolbar.layer?.shadowColor = NSColor.black.cgColor
         toolbar.layer?.shadowOpacity = 0.29
-        toolbar.layer?.shadowOffset = CGSize(width: 0, height: -4)
-        toolbar.layer?.shadowRadius = 9
+        toolbar.layer?.shadowOffset = CGSize(width: 0, height: -12)
+        toolbar.layer?.shadowRadius = 16
         toolbar.appearance = NSAppearance(named: .darkAqua)
         addSubview(toolbar)
-        let icons = [
-            "cursorarrow", "rectangle", "oval", "line.diagonal", "arrow.up.right",
-            "square.grid.3x3.fill", "rectangle.fill", "textformat",
-        ]
+        let icons = ["cursor", "rect", "oval", "line", "arrow", "redact", "mosaic", "textTool"]
         for (i, kind) in CaptureTool.allCases.enumerated() {
+            if kind == .redact { divider() }
             let b = addButton(icons[i], "\(kind.rawValue)  \(kind.shortcut)", #selector(choose(_:)))
             b.tag = i
             toolButtons.append(b)
         }
-        styleDivider = divider()
-        colorButton = addButton("circle.fill", "切换颜色", #selector(color))
-        widthButton = addButton("lineweight", "切换粗细与字号", #selector(weight))
-        historyDivider = divider()
-        undoButton = addButton("arrow.uturn.backward", "撤销  ⌘Z", #selector(undoMark))
-        redoButton = addButton("arrow.uturn.forward", "重做  ⇧⌘Z", #selector(redoMark))
-        clearButton = addButton("eraser", "清空标注  Q", #selector(clearMarks))
+        divider()
+        colorButton = addButton("swatch", "颜色、粗细与清空标注", #selector(styleMenu))
+        undoButton = addButton("undo", "撤销  ⌘Z", #selector(undoMark))
+        redoButton = addButton("redo", "重做  ⇧⌘Z", #selector(redoMark))
         divider()
         addButton("pin", "贴在桌面  T", #selector(pin))
-        addButton("square.and.arrow.down", "保存  ⌘S · 按住 Shift 同时复制", #selector(save))
-        addButton("xmark", "取消  Esc", #selector(cancel))
-        addButton("return", "复制  ↩", #selector(copyResult), primary: true)
+        addButton("save", "保存  ⌘S · 按住 Shift 同时复制", #selector(save))
+        addButton("close", "取消  Esc", #selector(cancel))
+        addButton("", "复制  ↩", #selector(copyResult), primary: true)
         toolbar.setFrameSize(toolbar.fittingSize)
     }
 
@@ -201,9 +194,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         box.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.17).cgColor
         box.widthAnchor.constraint(equalToConstant: 1).isActive = true
         box.heightAnchor.constraint(equalToConstant: 18).isActive = true
-        if let previous = toolbar.arrangedSubviews.last { toolbar.setCustomSpacing(7, after: previous) }
         toolbar.addArrangedSubview(box)
-        toolbar.setCustomSpacing(7, after: box)
         return box
     }
 
@@ -212,7 +203,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         -> CaptureButton
     {
         let b = CaptureButton()
-        b.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        b.image = primary ? nil : StudioArt.image(symbol)
         b.title = ""
         b.target = self
         b.action = action
@@ -221,9 +212,9 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         b.setAccessibilityLabel(label)
         b.isBordered = false
         b.refusesFirstResponder = true
-        let side: CGFloat = canvas.width < 690 && live ? 24 : 32
-        b.widthAnchor.constraint(equalToConstant: primary ? 68 : side).isActive = true
-        b.heightAnchor.constraint(equalToConstant: 32).isActive = true
+        let side: CGFloat = live ? max(20, min(32, floor((canvas.width - 170) / 14))) : 32
+        b.widthAnchor.constraint(equalToConstant: primary ? 67 : side).isActive = true
+        b.heightAnchor.constraint(equalToConstant: primary ? 30 : 32).isActive = true
         toolbar.addArrangedSubview(b)
         return b
     }
@@ -238,21 +229,9 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         for (i, b) in toolButtons.enumerated() {
             b.selectedTool = CaptureTool.allCases[i] == tool
         }
-        let showsStyle = tool != .select && tool != .redact
-        let showsHistory = !marks.isEmpty || !redo.isEmpty || editing != nil
-        for control in [styleDivider, colorButton, widthButton] {
-            control.isHidden = !showsStyle
-        }
-        colorButton.isHidden = !showsStyle || tool == .mosaic
-        for control in [historyDivider, undoButton, redoButton, clearButton] {
-            control.isHidden = !showsHistory
-        }
-        toolbar.setFrameSize(toolbar.fittingSize)
-        colorButton.swatch = colors[colorIndex]
-        widthButton.weight = width
+        colorButton.swatch = colorIndex == 0 ? nil : colors[colorIndex]
         undoButton.isEnabled = !marks.isEmpty || editing != nil
         redoButton.isEnabled = !redo.isEmpty
-        clearButton.isEnabled = undoButton.isEnabled
         let size = toolbar.frame.size
         let x = min(bounds.maxX - size.width - 6, max(bounds.minX + 6, r.midX - size.width / 2))
         let y =
@@ -269,13 +248,37 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         updateToolbar()
     }
     @objc private func choose(_ b: NSButton) { use(CaptureTool.allCases[b.tag]) }
-    @objc private func color() {
-        colorIndex = (colorIndex + 1) % colors.count
+    @objc private func styleMenu() {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for (index, name) in ["玫红", "橙色", "黄色", "绿色", "蓝色", "白色", "黑色"].enumerated() {
+            let item = menu.addItem(withTitle: name, action: #selector(setColor(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.state = colorIndex == index ? .on : .off
+        }
+        menu.addItem(.separator())
+        for (size, title) in [(1, "细 · 小字"), (3, "中 · 常规"), (6, "粗 · 大字")] {
+            let item = menu.addItem(withTitle: title, action: #selector(setWeight(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = size
+            item.state = width == CGFloat(size) ? .on : .off
+        }
+        menu.addItem(.separator())
+        let clear = menu.addItem(withTitle: "清空标注  Q", action: #selector(clearMarks), keyEquivalent: "")
+        clear.target = self
+        clear.isEnabled = undoButton.isEnabled
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -4), in: colorButton)
+    }
+    @objc private func setColor(_ item: NSMenuItem) {
+        commitText()
+        colorIndex = item.tag
         updateToolbar()
     }
-    @objc private func weight() {
-        width = width == 3 ? 6 : width == 6 ? 1 : 3
-        widthButton.weight = width
+    @objc private func setWeight(_ item: NSMenuItem) {
+        commitText()
+        width = CGFloat(item.tag)
+        updateToolbar()
     }
     @objc private func undoMark() {
         commitText()
@@ -550,7 +553,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
             draft?.draw(c)
             for mark in marks where mark.tool == .redact { mark.draw(c) }
             c.restoreGState()
-            let accent = NSColor(srgbRed: 0.03, green: 0.72, blue: 0.61, alpha: 1)
+            let accent = CaptureButton.accent
             c.setLineWidth(1)
             c.setStrokeColor(NSColor.white.withAlphaComponent(0.77).cgColor)
             c.stroke(r.insetBy(dx: -1.5, dy: -1.5))
@@ -560,12 +563,9 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
             if selection != nil {
                 if drag == nil && r.width > 16 && r.height > 16 {
                     for p in corners(r) {
-                        let handle = NSBezierPath(ovalIn: CGRect(x: p.x - 3.5, y: p.y - 3.5, width: 7, height: 7))
-                        NSColor.white.setFill()
-                        handle.fill()
-                        accent.setStroke()
-                        handle.lineWidth = 1.25
-                        handle.stroke()
+                        StudioArt.image("handle")?.draw(
+                            at: CGPoint(x: p.x - 4.5, y: p.y - 4.5), from: .zero, operation: .sourceOver,
+                            fraction: 1)
                     }
                 }
                 let w = Int((r.width * scale).rounded())
@@ -574,7 +574,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
                 let inside = r.maxY - 34
                 let y =
                     above + 26 > bounds.maxY || (!toolbar.isHidden && toolbar.frame.minY > r.maxY) ? inside : above
-                badge("\(w) × \(h) px", at: CGPoint(x: r.minX, y: y))
+                badge("\(w) × \(h) px   @\(scale.formatted())x", at: CGPoint(x: r.minX, y: y))
             }
         }
         if selection == nil, drag == nil {

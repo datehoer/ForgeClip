@@ -40,8 +40,8 @@ enum CaptureTool: String, CaseIterable, Sendable {
     case ellipse = "椭圆"
     case line = "直线"
     case arrow = "箭头"
-    case mosaic = "马赛克"
     case redact = "遮盖"
+    case mosaic = "马赛克"
     case text = "文字"
 
     var shortcut: String {
