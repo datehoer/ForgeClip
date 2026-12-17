@@ -56,6 +56,76 @@ struct MenuLifecycleTests {
         #expect(history.totalItemCount == 1)
     }
 
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["FORGECLIP_VERIFY_MENU"] == "1"))
+    @MainActor func outsideClickDismissesWithoutSwallowingEvent() async throws {
+        _ = NSApplication.shared
+        let previousPolicy = NSApp.activationPolicy()
+        NSApp.setActivationPolicy(.prohibited)
+        defer { NSApp.setActivationPolicy(previousPolicy) }
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = ForgeClipAppModel(
+            environment: ["FORGECLIP_DATABASE_PATH": folder.appending(path: "test.sqlite").path],
+            startBackgroundServices: false)
+        let menu = StatusMenuController(model: model)
+        let target = PassivePanel(frame: NSRect(x: 60, y: 120, width: 50, height: 50))
+        let sink = ClickSink()
+        target.contentView = sink
+        target.orderFrontRegardless()
+        defer {
+            menu.close()
+            menu.setVisible(false)
+            target.orderOut(nil)
+        }
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        try await Task.sleep(for: .milliseconds(160))
+        for (mode, click) in [
+            (MenuBarMode.minimal, NSEvent.EventType.leftMouseDown),
+            (.minimal, .rightMouseDown), (.standard, .otherMouseDown),
+        ] {
+            menu.apply(mode)
+            menu.handleClick(secondary: true)
+            try await Task.sleep(for: .milliseconds(90))
+            try #require(menu.isShown)
+            #expect(menu.monitorsOutsideClicks)
+            let popover = try #require(
+                NSApp.windows.first {
+                    $0.isVisible && $0.contentViewController?.view is NSHostingView<MenuBarContentView>
+                })
+            // A mouse-down on the inner margin must not dismiss the menu.
+            let inside = try #require(
+                NSEvent.mouseEvent(
+                    with: .leftMouseDown, location: NSPoint(x: 6, y: 6), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: popover.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            NSApp.sendEvent(inside)
+            #expect(menu.isShown && menu.monitorsOutsideClicks)
+            let event = try #require(
+                NSEvent.mouseEvent(
+                    with: click, location: NSPoint(x: 20, y: 20), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: target.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+            sink.lastClick = nil
+            NSApp.sendEvent(event)
+            try await Task.sleep(for: .milliseconds(40))
+            #expect(!menu.isShown)
+            #expect(!menu.monitorsOutsideClicks)
+            #expect(sink.lastClick == click)
+            #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
+            menu.close()
+        }
+        menu.apply(.minimal)
+        menu.handleClick(secondary: true)
+        try #require(menu.isShown)
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        #expect(!menu.isShown && !menu.monitorsOutsideClicks)
+        menu.handleClick(secondary: true)
+        try #require(menu.isShown)
+        menu.handleClick(secondary: true)
+        #expect(!menu.isShown && !menu.monitorsOutsideClicks)
+    }
+
     // This test shows the real AppKit menu on a logged-in Mac. Keep it opt-in.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["FORGECLIP_VERIFY_MENU"] == "1"))
     @MainActor func menuReopensWithHistory() async throws {
@@ -100,7 +170,7 @@ struct MenuLifecycleTests {
         #expect(menu.isShown && history.quickItems.isEmpty)
         try inspectMenu(.minimal)
         menu.apply(.hidden)
-        #expect(!menu.isVisible && !menu.isShown)
+        #expect(!menu.isVisible && !menu.isShown && !menu.monitorsOutsideClicks)
         menu.handleClick(secondary: false)
         #expect(!menu.isShown)
         menu.apply(.standard)
@@ -138,4 +208,13 @@ struct MenuLifecycleTests {
         #expect(menu.isVisible)
         print("Same frontmost app in \(unchanged)/10 menu checks")
     }
+}
+
+@MainActor
+private final class ClickSink: NSView {
+    var lastClick: NSEvent.EventType?
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { lastClick = event.type }
+    override func rightMouseDown(with event: NSEvent) { lastClick = event.type }
+    override func otherMouseDown(with event: NSEvent) { lastClick = event.type }
 }

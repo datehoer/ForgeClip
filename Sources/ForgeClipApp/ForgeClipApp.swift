@@ -80,11 +80,14 @@ final class ForgeClipDelegate: NSObject, NSApplicationDelegate {
 }
 
 @MainActor
-final class StatusMenuController: NSObject {
+final class StatusMenuController: NSObject, NSPopoverDelegate {
     private let model: ForgeClipAppModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let popover = NSPopover()
     private var lastSymbol: String?
+    private var localMonitor: Any?
+    private var globalMonitor: Any?
+    var monitorsOutsideClicks: Bool { localMonitor != nil && globalMonitor != nil }
 
     private(set) var mode: MenuBarMode = .minimal
     var isVisible: Bool { item.isVisible }
@@ -95,7 +98,10 @@ final class StatusMenuController: NSObject {
         item.button?.target = self
         item.button?.action = #selector(statusClick)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        popover.behavior = .transient
+        // A background-only app may never become active, so relying on loss of
+        // activation to dismiss a transient popover leaves it stuck on screen.
+        popover.behavior = .applicationDefined
+        popover.delegate = self
         popover.animates = false
         model.dismissMenu = { [weak self] in self?.close() }
         model.monitoringDidChange = { [weak self] in self?.updateIcon() }
@@ -177,6 +183,62 @@ final class StatusMenuController: NSObject {
         let height: CGFloat = model.runner == nil ? 138 : (mode == .minimal ? 271 : 318)
         popover.contentSize = NSSize(width: ForgeClipMetrics.menuWidth, height: height)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        if isShown { beginDismissalMonitoring() }
+    }
+
+    private func beginDismissalMonitoring() {
+        stopDismissalMonitoring()
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: clicks.union(.keyDown)) { [weak self] event in
+            guard let self, self.isShown else { return event }
+            if event.type == .keyDown {
+                guard event.keyCode == 53 else { return event }
+                self.close()
+                return nil
+            }
+            // The status item toggles on mouse-up. Closing on its mouse-down
+            // would immediately reopen it. Preserve clicks in child menus too.
+            if let window = event.window {
+                if window === self.item.button?.window { return event }
+                var candidate: NSWindow? = window
+                while let current = candidate {
+                    if current === self.popover.contentViewController?.view.window { return event }
+                    candidate = current.parent
+                }
+            }
+            self.close()
+            return event
+        }
+        // Global monitors receive events sent to other processes only. Never
+        // request keyboard access or consume a click intended for another app.
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            self?.close()
+        }
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            workspace.addObserver(self, selector: #selector(contextChanged(_:)), name: name, object: nil)
+        }
+    }
+
+    @objc private func contextChanged(_ notification: Notification) {
+        if let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+            app.processIdentifier == getpid()
+        {
+            return
+        }
+        close()
+    }
+
+    private func stopDismissalMonitoring() {
+        if let localMonitor { NSEvent.removeMonitor(localMonitor) }
+        if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
+        localMonitor = nil
+        globalMonitor = nil
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        stopDismissalMonitoring()
     }
 
     func close() {
