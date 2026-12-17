@@ -6,10 +6,10 @@ import sys
 binary_dir = Path(sys.argv[1])
 overlay = Path(sys.argv[2])
 roots = []
-for module in ("KeyboardShortcuts", "GRDB"):
+for package, module in (("KeyboardShortcuts", "KeyboardShortcuts"), ("GRDB", "GRDB"), ("ForgeClip", "ForgeClipApp")):
     source = binary_dir / (module + ".build") / "DerivedSources" / "resource_bundle_accessor.swift"
     mapped = overlay.with_suffix("." + module + ".swift")
-    bundle = module + "_" + module + ".bundle"
+    bundle = package + "_" + module + ".bundle"
     content = f'''import Foundation
 extension Foundation.Bundle {{
     static let module: Bundle = {{

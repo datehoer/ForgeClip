@@ -6,6 +6,23 @@ import Testing
 @testable import ForgeClipApp
 
 struct MenuLifecycleTests {
+    @MainActor @Test func compactMenuResourcesAndSizes() throws {
+        #expect(MenuLayout.size(for: .minimal) == CGSize(width: 248, height: 224))
+        #expect(MenuLayout.size(for: .standard) == CGSize(width: 268, height: 246))
+        for glyph in MenuGlyph.allCases {
+            let size: CGFloat =
+                switch glyph {
+                case .activeDark, .activeLight: 6
+                case .previous, .pin, .quit: 13
+                case .brand: 20
+                default: 14
+                }
+            let icon = try #require(glyph.icon)
+            #expect(icon.size == CGSize(width: size, height: size))
+            #expect(icon.isValid)
+        }
+    }
+
     @Test func clickRouting() {
         #expect(MenuBarMode.minimal.action(secondary: false) == .capture)
         #expect(MenuBarMode.minimal.action(secondary: true) == .menu)
@@ -137,11 +154,25 @@ struct MenuLifecycleTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let path = folder.appending(path: "menu.sqlite").path
-        let service = ClipService(store: try SQLiteClipStore(path: path), processor: ClipProcessor())
-        for i in 0..<80 { try service.record(content: "ForgeClip test row \(i)") }
+        let service = ClipService(
+            store: try SQLiteClipStore(path: path), processor: ClipProcessor(),
+            imageStore: try FileClipImageStore(rootDirectory: folder))
+        for i in 0..<80 {
+            try service.record(content: "ForgeClip test row \(i)", now: Date(timeIntervalSince1970: Double(i)))
+        }
+        let fixture = ClipboardImageContent(
+            data: Data([1, 2, 3, 4]), pasteboardType: "public.png", fileExtension: "png", width: 1920, height: 1080)
+        try service.record(image: fixture, now: Date().addingTimeInterval(-1560))
+        try service.record(content: "git status --short", now: Date().addingTimeInterval(-1080))
+        try service.record(
+            content: "func upsertClip(_ item: ClipItem) throws {\n    try store.save(item)\n}",
+            now: Date().addingTimeInterval(-120))
         let model = ForgeClipAppModel(
             environment: ["FORGECLIP_DATABASE_PATH": path], startBackgroundServices: false)
         let history = try #require(model.historyMenuModel)
+        // Render the active badge without polling the real pasteboard during this test.
+        model.runner?.start(interval: 3600)
+        defer { model.runner?.stop() }
         let menu = StatusMenuController(model: model)
         defer {
             menu.close()
@@ -150,25 +181,33 @@ struct MenuLifecycleTests {
         try await Task.sleep(for: .milliseconds(200))
         let process = ProcessInfo.processInfo.processIdentifier
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        func inspectMenu(_ mode: MenuBarMode) throws {
+        func inspectMenu(_ mode: MenuBarMode) async throws {
             let candidate = NSApp.windows.first {
                 $0.isVisible && $0.contentViewController?.view is NSHostingView<MenuBarContentView>
             }
-            guard let view = candidate?.contentViewController?.view else { return }
+            let view = try #require(candidate?.contentViewController?.view)
             view.layoutSubtreeIfNeeded()
-            #expect(view.bounds.width >= 330)
+            #expect(view.bounds.size == MenuLayout.size(for: mode))
             if ProcessInfo.processInfo.environment["FORGECLIP_RENDER_MENUS"] == "1" {
-                let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-                view.cacheDisplay(in: view.bounds, to: bitmap)
-                let data = try #require(bitmap.representation(using: .png, properties: [:]))
-                try data.write(to: URL(fileURLWithPath: ".local/\(mode.rawValue)-menu.png"))
+                let previous = view.appearance
+                defer { view.appearance = previous }
+                for style in [NSAppearance.Name.aqua, .darkAqua] {
+                    view.appearance = NSAppearance(named: style)
+                    try await Task.sleep(for: .milliseconds(100))
+                    view.layoutSubtreeIfNeeded()
+                    let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+                    view.cacheDisplay(in: view.bounds, to: bitmap)
+                    let data = try #require(bitmap.representation(using: .png, properties: [:]))
+                    let theme = style == .aqua ? "light" : "dark"
+                    try data.write(to: URL(fileURLWithPath: ".local/compact-\(mode.rawValue)-\(theme).png"))
+                }
             }
         }
         #expect(menu.mode == .minimal)
         menu.handleClick(secondary: true)
         try await Task.sleep(for: .milliseconds(160))
         #expect(menu.isShown && history.quickItems.isEmpty)
-        try inspectMenu(.minimal)
+        try await inspectMenu(.minimal)
         menu.apply(.hidden)
         #expect(!menu.isVisible && !menu.isShown && !menu.monitorsOutsideClicks)
         menu.handleClick(secondary: false)
@@ -186,7 +225,7 @@ struct MenuLifecycleTests {
             #expect(current != process)
             if current == front { unchanged += 1 }
             if i == 0 {
-                try inspectMenu(.standard)
+                try await inspectMenu(.standard)
                 let cpu = clock()
                 try await Task.sleep(for: .seconds(2))
                 let seconds = Double(clock() - cpu) / Double(CLOCKS_PER_SEC)

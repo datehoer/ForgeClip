@@ -4,7 +4,7 @@ ForgeClip is a local-first macOS clipboard context center for developer workflow
 
 ## Design System
 
-The supplied design system is stored at [designs/ForgeClip-Design-System](designs/ForgeClip-Design-System/README.md), with its original archive at `designs/ForgeClip-Design-System.zip`. Native colors and dimensions in `ForgeClipStyle.swift` follow `tokens.json`; the packaged App and menu bar icons use the supplied assets. Components for features beyond the current MVP remain design references.
+The supplied design system is stored at [designs/ForgeClip-Design-System](designs/ForgeClip-Design-System/README.md), with its original archive at `designs/ForgeClip-Design-System.zip`. The original SwiftUI theme uses the bundled tokens. The compact menu uses the ForgeClip 2.0 Menu Bar Lab palette and bundled SVGs. The default menu is 248 × 224 pt and standard mode is 268 × 246 pt. Components for features beyond the current MVP remain design references.
 
 ## Feature Designs
 

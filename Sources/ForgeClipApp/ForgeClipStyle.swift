@@ -40,7 +40,7 @@ enum ForgeClipStyle {
     static let surfaceLow = window
     static let surfaceHigh = surfaceRaised
 
-    private static func adaptiveColor(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
+    static func adaptiveColor(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
         func native(_ hex: UInt32, alpha: CGFloat) -> NSColor {
             NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
                     green: CGFloat((hex >> 8) & 0xFF) / 255,
@@ -58,7 +58,6 @@ enum ForgeClipStyle {
 enum ForgeClipMetrics {
     static let panelWidth: CGFloat = 760
     static let panelHeight: CGFloat = 480
-    static let menuWidth: CGFloat = 340
     static let settingsWidth: CGFloat = 640
     static let sidebarWidth: CGFloat = 176
     static let previewWidth: CGFloat = 280

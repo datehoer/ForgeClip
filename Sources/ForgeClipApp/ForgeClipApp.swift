@@ -180,8 +180,7 @@ final class StatusMenuController: NSObject, NSPopoverDelegate {
             host.sizingOptions = []
             popover.contentViewController = host
         }
-        let height: CGFloat = model.runner == nil ? 138 : (mode == .minimal ? 271 : 318)
-        popover.contentSize = NSSize(width: ForgeClipMetrics.menuWidth, height: height)
+        popover.contentSize = MenuLayout.size(for: mode, unavailable: model.runner == nil)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         if isShown { beginDismissalMonitoring() }
     }
