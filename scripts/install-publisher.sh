@@ -32,6 +32,9 @@ if not any(line.rstrip().endswith(" refs/remotes/origin/main") for line in sys.s
 root = Path(__file__).resolve().parents[2]
 publisher = Path(__file__).with_name("forgeclip-publish.py").resolve()
 env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "GH_", "FORGECLIP_"))}
+# Git or /usr/bin/python3 may have selected Command Line Tools before this hook.
+env.pop("SDKROOT", None)
+env.pop("TOOLCHAINS", None)
 env.update(PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
            DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer")
 with (root / ".local/release-publisher/publish.log").open("ab") as log:

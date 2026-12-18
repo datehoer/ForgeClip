@@ -53,6 +53,7 @@ For consistent screen capture permissions, keep using the installed app with the
 在维护者的 Apple Silicon Mac 上，运行一次 `scripts/install-publisher.sh` 安装仓库级 Git 钩子。需要 Xcode、已登录且可写入此仓库的 GitHub CLI，以及本机已验证的开发签名。私钥保留在钥匙串。安装脚本会保留已有的非 ForgeClip 钩子。
 
 - 本机通过 Git 成功推送 `main` 后，发布脚本会核对推送记录和 GitHub 分支头。拉取、其他分支和单纯修改文档或测试不会发布。仅从其他设备或网页合并的变更不会触发本机签名。
+- 自动发布和手动重试都使用 `/Applications/Xcode.app`。每次构建前会重新查找该 Xcode 的 macOS SDK，测试和打包共用同一套工具，不会更改系统的 `xcode-select` 设置。可运行 `/usr/bin/python3 -B scripts/test_publish.py` 检查 SDK 选择，检查过程不会创建发布。
 - 发布脚本在临时目录中从该提交构建，运行测试并验证压缩包内的签名。应用代码或打包资源更新时自动递增补丁版本。需要指定更高版本时修改 `Packaging/VERSION`。可在 `docs/releases/<版本号>.md` 中提供更新说明。
 - 发布的稳定版包含 Apple Silicon 安装包和 SHA256 校验文件。发布失败会重试两次。日志在 `.local/release-publisher/publish.log`，可运行 `/usr/bin/python3 scripts/publish.py "$PWD"` 重新检查。已发布的版本不会覆盖。
 - 发布器副本保存在本仓库的 `.git/hooks`。修改发布器后重新运行安装脚本。要禁用自动发布，可移走该安装脚本创建的 `reference-transaction` 钩子。

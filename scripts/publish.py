@@ -19,6 +19,7 @@ PATHS = ["Sources", "Packaging", "Package.swift", "Package.resolved",
          "scripts/build-app-bundle.sh", "scripts/sign-local-app.sh", "scripts/bundle-resources.py",
          "scripts/generate-app-icon.swift", "designs/ForgeClip-Design-System/assets"]
 POLICY = Path(".local/signing/dev.forgeclip.ForgeClip.requirement")
+XCODE = Path("/Applications/Xcode.app/Contents/Developer")
 
 
 def run(*args, cwd=None, capture=True, env=None):
@@ -75,7 +76,22 @@ def target(sha):
     return ".".join(map(str, chosen))
 
 
+def build_environment():
+    # /usr/bin/python3 can inject the system SDKROOT even on a manual retry.
+    # Resolve it again under the signing Mac's Xcode for every clean build.
+    env = dict(os.environ, DEVELOPER_DIR=str(XCODE))
+    for key in ("SDKROOT", "TOOLCHAINS", "SWIFT_EXEC"):
+        env.pop(key, None)
+    sdk = Path(run("/usr/bin/xcrun", "--no-cache", "--sdk", "macosx", "--show-sdk-path", env=env))
+    if not sdk.is_dir() or XCODE.resolve() not in sdk.resolve().parents:
+        raise RuntimeError(f"Expected a macOS SDK from {XCODE}, got {sdk}")
+    env["SDKROOT"] = str(sdk)
+    return env
+
+
 def package(sha, name, folder):
+    env = build_environment()
+    print("Release SDK:", env["SDKROOT"], flush=True)
     source = folder / "source"
     source.mkdir()
     run("git", "archive", "-o", folder / "source.tar", sha)
@@ -87,7 +103,7 @@ def package(sha, name, folder):
     if cache.is_dir():
         shutil.copytree(cache, source / cache)
     build = "8" if name == "0.2.6" else str(8 + int(run("git", "rev-list", "--count", sha)))
-    env = dict(os.environ, VERSION=name, BUILD_VERSION=build, CONFIGURATION="release",
+    env.update(VERSION=name, BUILD_VERSION=build, CONFIGURATION="release",
                OUTPUT_DIR=str(folder), FORGECLIP_QUEUE_UPDATE="0", SKIP_BUILD="0")
     run("/usr/bin/arch", "-arm64", "/usr/bin/swift", "test", "--no-parallel",
         cwd=source, capture=False, env=env)
