@@ -65,6 +65,10 @@ struct CaptureShortcutRecorder: View {
 }
 
 struct CaptureSettings: View {
+    @AppStorage(CaptureSound.screenshotKey) private var shutterSound = true
+    @AppStorage(CaptureSound.recordingKey) private var recordingSound = true
+    @AppStorage(RecordingAudio.systemKey) private var systemAudio = false
+    @AppStorage(RecordingAudio.microphoneKey) private var microphone = false
     @AppStorage("capture.folder") private var folder = ""
     @AppStorage("capture.format") private var format = "png"
     @AppStorage("capture.quality") private var quality = 0.9
@@ -107,6 +111,20 @@ struct CaptureSettings: View {
             Toggle(isOn: $both) {
                 SettingLabel(title: "保存时同时复制到剪贴板", note: "按下 ⌘S 导出文件时同时写入系统剪贴板与历史")
             }
+        }
+        SettingsCard("提示音") {
+            Toggle("截图音效", isOn: $shutterSound)
+            Divider()
+            Toggle("录屏开始和结束提示音", isOn: $recordingSound)
+        }
+        SettingsCard("选区录屏") {
+            Toggle("默认录制系统声音", isOn: $systemAudio)
+            Divider()
+            Toggle("默认录制麦克风", isOn: $microphone)
+            Text("录制中可暂停、继续，也可点扬声器和麦克风分别开关。系统声音包括选区外应用的声音。")
+                .foregroundStyle(Studio.secondary)
+            Text("MP4 和 MOV 保留所选声音，GIF 无声。录屏保存到截图目录，不进入剪贴板历史。")
+                .foregroundStyle(Studio.secondary)
         }
         SettingsCard("全局截图快捷键") {
             shortcuts([.region, .previous, .pasteImage, .visibility])

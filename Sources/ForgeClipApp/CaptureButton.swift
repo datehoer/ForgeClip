@@ -52,14 +52,7 @@ final class CaptureButton: NSButton {
             NSBezierPath(ovalIn: CGRect(x: center.x - 6.5, y: center.y - 6.5, width: 13, height: 13)).fill()
             return
         }
-        if primary {
-            let label = NSAttributedString(
-                string: "复制  ↩",
-                attributes: [
-                    .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white,
-                ])
-            label.draw(at: CGPoint(x: center.x - label.size().width / 2, y: center.y - label.size().height / 2))
-        } else if let image {
+        if let image {
             let rect = CGRect(
                 x: center.x - image.size.width / 2, y: center.y - image.size.height / 2,
                 width: image.size.width, height: image.size.height)

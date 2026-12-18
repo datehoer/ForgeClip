@@ -113,19 +113,25 @@ struct StudioTests {
                 selectedTab: tab)
             try await render(view, size: CGSize(width: 740, height: 540), style: .darkAqua, name: tab.art) {}
         }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["FORGECLIP_VERIFY_STUDIO"] == "1"))
+    func renderCaptureToolbar() async throws {
+        _ = NSApplication.shared
         let rect = CGRect(x: 0, y: 0, width: 860, height: 420)
         let window = CapturePanel(
             contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        defer { window.orderOut(nil) }
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
         let editor = CaptureEditor(
             snapshot: try sample(1720, 840), selected: CGRect(x: 90, y: 110, width: 680, height: 226),
             previous: nil,
-            windows: [])
+            windows: [], startRecording: { _ in })
         editor.install(in: window, imageRect: rect)
         let bar = try #require(editor.subviews.compactMap { $0 as? NSStackView }.first)
         let buttons = bar.arrangedSubviews.compactMap { $0 as? CaptureButton }
-        #expect(buttons.count == 15 && bar.frame.size == CGSize(width: 606, height: 48))
-        #expect(buttons.dropLast().allSatisfy { $0.image?.isValid == true })
+        #expect(buttons.count == 16 && bar.frame.size == CGSize(width: 607, height: 48))
+        #expect(buttons.allSatisfy { $0.image?.isValid == true })
         buttons[1].performClick(nil)
         window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
         window.orderFrontRegardless()
@@ -134,12 +140,34 @@ struct StudioTests {
         window.displayIfNeeded()
         window.contentView?.display()
         bar.display()
-        let ctx = try #require(CaptureFrame.bitmap(1316, 200))
+        let ctx = try #require(CaptureFrame.bitmap(Int(bar.frame.width + 52) * 2, 200))
         ctx.scaleBy(x: 2, y: 2)
         ctx.translateBy(x: 26, y: 38)
         bar.layer?.render(in: ctx)
         let image = try #require(ctx.makeImage())
         try #require(CaptureCodec.encode(image)).write(to: URL(fileURLWithPath: ".local/studio-toolbar.png"))
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["FORGECLIP_VERIFY_STUDIO"] == "1"))
+    func renderRecordingControls() throws {
+        _ = NSApplication.shared
+        let session = ScreenRecording(notice: CaptureNotice())
+        session.audio = RecordingAudio(system: true)
+        let controls = RecordingControls(session: session)
+        for phase in [ScreenRecording.Phase.options, .permissionDenied, .recording(Date().addingTimeInterval(-12)), .paused(12), .chooseFormat] {
+            let renderer = ImageRenderer(content: controls.controls(for: phase))
+            renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            #expect(image.width == 624 && image.height == 96)
+            let name = switch phase {
+            case .options: "audio"
+            case .permissionDenied: "denied"
+            case .chooseFormat: "formats"
+            case .paused: "paused"
+            default: "timer"
+            }
+            try #require(CaptureCodec.encode(image)).write(to: URL(fileURLWithPath: ".local/record-\(name).png"))
+        }
     }
 
     private func render<Content: View>(

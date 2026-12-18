@@ -25,6 +25,7 @@ struct CaptureWindowPolicy {
 final class CaptureCoordinator: NSObject {
     let output: CaptureOutputPipeline
     private let assets: URL
+    private let recording: ScreenRecording
     private var panel: CapturePanel?
     private var request: Task<Void, Never>?
     private var generation = 0
@@ -38,17 +39,18 @@ final class CaptureCoordinator: NSObject {
         assets = ForgeClipDatabase.assetsDirectory(forDatabasePath: path)
         output = CaptureOutputPipeline(
             path: path, runner: services.pollingRunner, settings: services.settingsService)
+        recording = ScreenRecording(notice: output.notice)
         super.init()
         output.pins.edit = { [weak self] image in self?.edit(image, archive: false) }
         let nc = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.screensDidSleepNotification] {
-            nc.addObserver(self, selector: #selector(cancel), name: name, object: nil)
+            nc.addObserver(self, selector: #selector(environmentChanged), name: name, object: nil)
         }
         nc.addObserver(
             self, selector: #selector(appSwitched(_:)), name: NSWorkspace.didActivateApplicationNotification,
             object: nil)
         NotificationCenter.default.addObserver(
-            self, selector: #selector(cancel), name: NSApplication.didChangeScreenParametersNotification,
+            self, selector: #selector(environmentChanged), name: NSApplication.didChangeScreenParametersNotification,
             object: nil)
     }
 
@@ -57,6 +59,12 @@ final class CaptureCoordinator: NSObject {
             app.processIdentifier != requester, app.processIdentifier != ProcessInfo.processInfo.processIdentifier
         else { return }
         cancel()
+    }
+
+    @objc private func environmentChanged() {
+        cancel()
+        recording.stop()
+        recording.bringToFront()
     }
 
     @objc func cancel() {
@@ -75,7 +83,7 @@ final class CaptureCoordinator: NSObject {
     }
 
     var canRestartForUpdate: Bool {
-        panel == nil && request == nil && !output.busy && output.pins.panels.isEmpty
+        panel == nil && request == nil && !recording.busy && !output.busy && output.pins.panels.isEmpty
     }
 
     private var activeScreen: NSScreen? {
@@ -83,6 +91,10 @@ final class CaptureCoordinator: NSObject {
     }
 
     func start(_ mode: CaptureMode, settingsWindowID: CGWindowID?) {
+        guard !recording.busy else {
+            recording.bringToFront()
+            return
+        }
         guard !output.busy else {
             output.notice.show("上一张图片正在处理")
             return
@@ -151,7 +163,19 @@ final class CaptureCoordinator: NSObject {
                 guard generation == ticket else { return }
 
                 let frame = CaptureFrame(image: image, size: local.size)
-                let editor = CaptureEditor(snapshot: frame, selected: selected, previous: previous, windows: hits)
+                let editor = CaptureEditor(snapshot: frame, selected: selected, previous: previous, windows: hits) {
+                    [weak self] rect in
+                    guard let self, generation == ticket else { return }
+                    guard let region = try? RecordingRegion(selection: rect, displaySize: local.size,
+                                                            scale: screen.backingScaleFactor) else {
+                        output.notice.show("录屏区域太小，请放大选区")
+                        return
+                    }
+                    UserDefaults.standard.set(NSStringFromRect(rect), forKey: lastKey)
+                    cancel()
+                    recording.start(region: region, on: screen, displayID: displayID,
+                                    selection: rect.offsetBy(dx: screenFrame.minX, dy: screenFrame.minY))
+                }
                 var windows = content.windows.compactMap { window -> CapturePrivacy.Window? in
                     let app = window.owningApplication
                     guard !policy.excludesFromImage(id: window.windowID, owner: app?.processID) else { return nil }
@@ -269,7 +293,7 @@ final class CaptureCoordinator: NSObject {
     }
 
     private func edit(_ image: CGImage, archive: Bool) {
-        guard let screen = activeScreen, !output.busy else { return }
+        guard let screen = activeScreen, !output.busy, !recording.busy else { return }
         cancel()
         requester = NSWorkspace.shared.frontmostApplication?.processIdentifier
         source = nil
@@ -331,7 +355,8 @@ final class CaptureCoordinator: NSObject {
             output.submit(
                 editor.snapshot, rect: rect, marks: marks, action: action, source: selectedSource,
                 position: CGPoint(x: global.minX + rect.midX, y: global.minY + rect.midY),
-                archive: canArchive, visibleSources: (sources ?? []) + [source].compactMap { $0 })
+                archive: canArchive, visibleSources: (sources ?? []) + [source].compactMap { $0 },
+                onSuccess: { if archive { CaptureSound.screenshot.play() } })
         }
         editor.install(in: p, imageRect: global.offsetBy(dx: -screenRect.minX, dy: -screenRect.minY))
         deadline?.cancel()

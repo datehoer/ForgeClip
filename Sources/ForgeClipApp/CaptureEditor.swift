@@ -25,6 +25,8 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     private let previous: CGRect?
     private let windows: [(CGRect, CGWindowID)]
     private let toolbar = NSStackView()
+    private let startRecording: ((CGRect) -> Void)?
+    private var recordButton: CaptureButton?
     private var toolButtons = [CaptureButton]()
     private var colorButton = CaptureButton()
     private var undoButton = CaptureButton()
@@ -61,7 +63,9 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    init(snapshot: CaptureFrame, selected: CGRect?, previous: CGRect?, windows: [(CGRect, CGWindowID)]) {
+    init(snapshot: CaptureFrame, selected: CGRect?, previous: CGRect?, windows: [(CGRect, CGWindowID)],
+         startRecording: ((CGRect) -> Void)? = nil) {
+        self.startRecording = startRecording
         self.canvas = snapshot.bounds
         self.scale = snapshot.scale
         self.snapshot = snapshot
@@ -131,10 +135,13 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         undoButton = addButton("undo", "撤销  ⌘Z", #selector(undoMark))
         redoButton = addButton("redo", "重做  ⇧⌘Z", #selector(redoMark))
         divider()
+        if startRecording != nil {
+            recordButton = addButton("record", "录制选区  R", #selector(record))
+        }
         addButton("pin", "贴在桌面  T", #selector(pin))
         addButton("save", "保存  ⌘S · 按住 Shift 同时复制", #selector(save))
         addButton("close", "取消  Esc", #selector(cancel))
-        addButton("", "复制  ↩", #selector(copyResult), primary: true)
+        addButton("copyResult", "复制  ↩", #selector(copyResult), primary: true)
         toolbar.setFrameSize(toolbar.fittingSize)
     }
 
@@ -154,7 +161,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         -> CaptureButton
     {
         let b = CaptureButton()
-        b.image = primary ? nil : StudioArt.image(symbol)
+        b.image = StudioArt.image(symbol)
         b.title = ""
         b.target = self
         b.action = action
@@ -163,9 +170,12 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         b.setAccessibilityLabel(label)
         b.isBordered = false
         b.refusesFirstResponder = true
-        let side: CGFloat = max(20, min(32, floor((canvas.width - 170) / 14)))
-        b.widthAnchor.constraint(equalToConstant: primary ? 67 : side).isActive = true
-        b.heightAnchor.constraint(equalToConstant: primary ? 30 : 32).isActive = true
+        // Three dividers, plus one gap between each pair of arranged views.
+        let buttons: CGFloat = startRecording == nil ? 15 : 16
+        let available = canvas.width - 12 - 20 - 3 - (buttons + 2) * toolbar.spacing
+        let side: CGFloat = max(20, min(32, floor(available / buttons)))
+        b.widthAnchor.constraint(equalToConstant: side).isActive = true
+        b.heightAnchor.constraint(equalToConstant: 32).isActive = true
         toolbar.addArrangedSubview(b)
         return b
     }
@@ -183,6 +193,9 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         colorButton.swatch = colorIndex == 0 ? nil : colors[colorIndex]
         undoButton.isEnabled = !marks.isEmpty || editing != nil
         redoButton.isEnabled = !redo.isEmpty
+        recordButton?.isEnabled = marks.isEmpty && editing == nil
+        recordButton?.toolTip = marks.isEmpty && editing == nil
+            ? "录制选区  R · 选择声音并开始录制" : "录屏只录实时画面，请先清空标注"
         let size = toolbar.frame.size
         let x = min(bounds.maxX - size.width - 6, max(bounds.minX + 6, r.midX - size.width / 2))
         let y =
@@ -254,6 +267,11 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     }
     @objc func cancel() { cancelled?() }
     @objc private func pin() { finish(.pin) }
+    @objc private func record() {
+        // A screenshot privacy mask cannot protect the live stream.
+        guard marks.isEmpty, editing == nil, let selection, !selection.isEmpty else { return }
+        startRecording?(selection)
+    }
     @objc private func copyResult() { finish(.copy) }
     @objc private func save() {
         finish(
@@ -299,6 +317,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         field.usesSingleLineMode = true
         field.delegate = self
         editing = field
+        updateToolbar()
         addSubview(field)
         window?.makeFirstResponder(field)
     }
@@ -463,6 +482,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
             }
         case "F":
             selection = canvas
+        case "R": record()
         case "T": finish(.pin)
         case "Q": clearMarks()
         default:
@@ -487,11 +507,13 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         c.saveGState()
         c.addRect(bounds)
         if let region { c.addRect(region) }
-        c.clip(using: .evenOdd)
+        // This is the first paint on a clear overlay layer. The frozen image
+        // lives underneath it, so blending the tint with transparent pixels is redundant.
+        c.setBlendMode(.copy)
         c.setFillColor(
             CGColor(
                 srgbRed: 0.04, green: 0.07, blue: 0.10, alpha: region == nil ? 0.18 : 0.50))
-        c.fill(bounds)
+        c.drawPath(using: .eoFill)
         c.restoreGState()
         if let r = region, !r.isEmpty {
             c.saveGState()

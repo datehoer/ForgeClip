@@ -149,7 +149,7 @@ private struct ScreenPermissionCard: View {
             }
             switch guide.step {
             case .explanation:
-                Text("macOS 要求截图工具获得「屏幕录制」权限。\nForgeClip 只在你截图时读取画面，不录制视频或声音。")
+                Text("macOS 要求截图和录屏获得「屏幕录制」权限。\n录屏前可选择系统声音和麦克风，默认均关闭。")
                     .font(.system(size: 13)).lineSpacing(3).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 HStack {
@@ -202,7 +202,7 @@ private struct ScreenPermissionCard: View {
 
     private var title: String {
         switch guide.step {
-        case .explanation: "截图需要屏幕录制权限"
+        case .explanation: "截图和录屏需要屏幕录制权限"
         case .setup: "允许 ForgeClip 截取屏幕"
         case .granted: "已获得屏幕录制权限"
         }

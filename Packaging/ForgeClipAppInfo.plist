@@ -27,6 +27,8 @@
     <string>14.0</string>
     <key>LSBackgroundOnly</key>
     <true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>启用录屏麦克风时，ForgeClip 会将你的讲解录入本地视频。</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
 </dict>

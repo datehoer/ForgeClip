@@ -14,7 +14,7 @@ struct CaptureDestination: Sendable {
         quality = defaults.object(forKey: "capture.quality") as? Double ?? 0.9
     }
 
-    func write(image: CGImage, png: Data) throws -> URL {
+    func directory() throws -> URL {
         let fm = FileManager.default
         let directory: URL
         if path.isEmpty {
@@ -25,6 +25,11 @@ struct CaptureDestination: Sendable {
             // Never recreate a missing external volume under /Volumes.
             directory = URL(fileURLWithPath: path, isDirectory: true)
         }
+        return directory
+    }
+
+    func write(image: CGImage, png: Data) throws -> URL {
+        let directory = try directory()
         let date = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: true))
             .replacingOccurrences(of: ":", with: "-")
         let url = directory.appendingPathComponent("ForgeClip \(date) \(UUID().uuidString.prefix(5)).\(format)")
@@ -81,7 +86,7 @@ final class CaptureOutputPipeline {
     func submit(
         _ frame: CaptureFrame, rect: CGRect, marks: [CaptureMark], action: CaptureOutput,
         source: SourceApplication?, position: CGPoint?, archive allowHistory: Bool = true,
-        visibleSources: [SourceApplication] = []
+        visibleSources: [SourceApplication] = [], onSuccess: (() -> Void)? = nil
     ) {
         guard !busy else {
             notice.show("上一张图片正在处理，请稍后再试")
@@ -106,6 +111,7 @@ final class CaptureOutputPipeline {
             }
             if action == .pin {
                 pins.add(image, at: position, scale: scale)
+                onSuccess?()
                 if !recording { return }
             }
             let encoding = Task.detached(priority: .userInitiated) { CaptureCodec.encode(image) }
@@ -118,6 +124,7 @@ final class CaptureOutputPipeline {
             var copied = false
             if action == .copy || action == .both {
                 copied = publish(png, expected: revision)
+                if copied { onSuccess?() }
                 if !copied {
                     pins.add(image, at: position, scale: scale)
                     message = "剪贴板已变化或不可写，结果已贴到桌面"
@@ -128,6 +135,7 @@ final class CaptureOutputPipeline {
                     try? destination.write(image: image, png: png)
                 }.value
                 if let saved {
+                    if !copied { onSuccess?() }
                     if message.isEmpty {
                         message =
                             (copied ? "已复制并保存至 " : "已保存至 ") + saved.deletingLastPathComponent().lastPathComponent

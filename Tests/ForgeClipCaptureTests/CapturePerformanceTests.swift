@@ -11,6 +11,55 @@ import Testing
 struct CapturePerformanceTests {
     private static var enabled: Bool { ProcessInfo.processInfo.environment["FORGECLIP_BENCH"] == "1" }
 
+    @Test func selectionDrag() throws {
+        guard Self.enabled else { return }
+        _ = NSApplication.shared
+        let frame = try sample(3840, 2160)
+        let panel = CapturePanel(
+            contentRect: frame.bounds, styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.hasShadow = false
+        panel.backgroundColor = NSColor.black.withAlphaComponent(0.01)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let start = CACurrentMediaTime()
+        let editor = CaptureEditor(snapshot: frame, selected: nil, previous: nil, windows: [])
+        editor.install(in: panel, imageRect: frame.bounds)
+        print("BENCH editor setup ms \(1000 * (CACurrentMediaTime() - start))")
+        panel.setFrameOrigin(CGPoint(x: -20000, y: -20000))
+        panel.orderFrontRegardless()
+        func flush() {
+            panel.displayIfNeeded()
+            editor.displayIfNeeded()
+            editor.layer?.displayIfNeeded()
+            CATransaction.flush()
+        }
+        flush()
+
+        func event(_ type: NSEvent.EventType, _ x: Int, _ y: Int) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(
+                with: type, location: CGPoint(x: x, y: y), modifierFlags: [], timestamp: 0,
+                windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+        }
+        editor.mouseDown(with: try event(.leftMouseDown, 100, 120))
+        var times = [Double]()
+        for i in 0...20 {
+            let drag = try event(.leftMouseDragged, 600 + i * 50, 400 + i * 25)
+            let t = CACurrentMediaTime()
+            editor.mouseDragged(with: drag)
+            flush()
+            if i > 0 { times.append(1000 * (CACurrentMediaTime() - t)) }
+        }
+        let up = try event(.leftMouseUp, 1600, 900)
+        let t = CACurrentMediaTime()
+        editor.mouseUp(with: up)
+        flush()
+        print("BENCH mouse up ms \(1000 * (CACurrentMediaTime() - t))")
+        print("BENCH drag @\(panel.backingScaleFactor)x ms median \(times.sorted()[9]) p95 \(times.sorted()[18])")
+        #expect(editor.selection == CGRect(x: 100, y: 120, width: 1500, height: 780))
+    }
+
     @Test func syntheticDesktop() async throws {
         guard Self.enabled else { return }
         _ = NSApplication.shared

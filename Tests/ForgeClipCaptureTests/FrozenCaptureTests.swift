@@ -37,7 +37,10 @@ struct FrozenCaptureTests {
             snapshot: frame, selected: nil, previous: nil, windows: [(front, 7), (rect, 42)])
         editor.install(in: p, imageRect: rect)
         var outputs = [CGRect]()
-        editor.completed = { r, _, _ in outputs.append(r) }
+        editor.completed = { r, _, action in
+            #expect(action == .copy)
+            outputs.append(r)
+        }
         func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) throws {
             let e = try #require(
                 NSEvent.mouseEvent(
@@ -82,7 +85,7 @@ struct FrozenCaptureTests {
         #expect(!bar.isHidden && !bar.frame.intersects(second) && rect.contains(bar.frame))
         let compactWidth = bar.frame.width
         let tools = bar.arrangedSubviews.compactMap { $0 as? CaptureButton }
-        #expect(compactWidth == 606 && bar.frame.height == 48)
+        #expect(compactWidth == 571 && bar.frame.height == 48)
         let arrow = try #require(tools.first { $0.toolTip?.contains("箭头") == true })
         arrow.performClick(nil)
         #expect(bar.frame.width == compactWidth && arrow.selectedTool)
@@ -90,7 +93,9 @@ struct FrozenCaptureTests {
         try mouse(.leftMouseUp, 450, 200)
         #expect(editor.snapshot.image === pixels)
         #expect(bar.frame.width == compactWidth && tools.count == 15)
-        let copy = try #require(bar.arrangedSubviews.compactMap { $0 as? CaptureButton }.first { $0.primary })
+        let copy = try #require(tools.first { $0.primary })
+        #expect(copy === tools.last && copy.title.isEmpty && copy.image?.isValid == true)
+        #expect(copy.toolTip == "复制  ↩" && copy.accessibilityLabel() == copy.toolTip)
         copy.performClick(nil)
         #expect(outputs == [second, second])
         try mouse(.leftMouseDown, 88, 384)
@@ -157,12 +162,16 @@ struct FrozenCaptureTests {
             editor.updateHover(at: CGPoint(x: 100, y: 600))
             #expect(editor.hover == windowRect && editor.selection == nil)
             let output = try #require(CaptureFrame.bitmap(1040, 740))
-            output.draw(frame.image, in: canvas)
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(cgContext: output, flipped: false)
             editor.draw(canvas)
             NSGraphicsContext.restoreGraphicsState()
             let bytes = try #require(output.data).assumingMemoryBound(to: UInt8.self)
+            // Like the editor's own layer, the overlay is clear inside the target
+            // and half-opaque outside. The underlying pixels stay on a separate layer.
+            let row = output.bytesPerRow * 370
+            #expect(bytes[row + 520 * 4 + 3] == 0)
+            #expect((127...128).contains(bytes[row + 40 * 4 + 3]))
             for x in [81, 958] {
                 let offset = output.bytesPerRow * 370 + x * 4
                 #expect(bytes[offset] < 25 && bytes[offset + 1] > 200 && bytes[offset + 2] > 245)
@@ -170,7 +179,8 @@ struct FrozenCaptureTests {
             let cropped = try #require(frame.render(windowRect, marks: []))
             #expect(cropped.width == 880 && cropped.height == 560)
             if preview != nil {
-                let image = try #require(output.makeImage())
+                base.draw(try #require(output.makeImage()), in: canvas)
+                let image = try #require(base.makeImage())
                 try #require(CaptureCodec.encode(image)).write(
                     to: URL(fileURLWithPath: ".local/frozen-\(theme).png"))
             } else {

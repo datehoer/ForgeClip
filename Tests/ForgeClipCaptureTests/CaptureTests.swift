@@ -226,11 +226,13 @@ struct CaptureWindowTests {
         #expect(!pipe.publish(Data([0]), expected: revision))
         #expect(board.string(forType: .string) == "newer")
         for id in ["com.apple.Passwords", "test.allowed"] {
+            var successes = 0
             pipe.submit(
                 frame, rect: frame.bounds, marks: [], action: .copy,
-                source: SourceApplication(name: "fixture", bundleID: id), position: nil)
+                source: SourceApplication(name: "fixture", bundleID: id), position: nil,
+                onSuccess: { successes += 1 })
             for _ in 0..<200 where pipe.busy { try await Task.sleep(for: .milliseconds(10)) }
-            #expect(!pipe.busy)
+            #expect(!pipe.busy && successes == 1)
             #expect(board.data(forType: .png) != nil)
             let rows = try SQLiteClipStore(path: path).allItems()
             #expect(rows.count == (id == "test.allowed" ? 1 : 0))
