@@ -92,6 +92,12 @@ public enum ForgeClipDatabase {
                 """)
         }
 
+        migrator.registerMigration("quickMenuAndHistoryCounts") { db in
+            // Recent copies ignore pins. Counts can be read without paging in clip bodies.
+            try db.create(index: "idx_clips_copy_order", on: "clips", columns: ["last_copied_at", "created_at"])
+            try db.create(index: "idx_clips_type_pinned", on: "clips", columns: ["content_type", "is_pinned"])
+        }
+
         try migrator.migrate(dbQueue)
     }
 }

@@ -85,6 +85,7 @@ final class StatusMenuController: NSObject, NSPopoverDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let popover = NSPopover()
     private var lastSymbol: String?
+    private var preferences = MenuPreferences()
     private var localMonitor: Any?
     private var globalMonitor: Any?
     var monitorsOutsideClicks: Bool { localMonitor != nil && globalMonitor != nil }
@@ -118,7 +119,12 @@ final class StatusMenuController: NSObject, NSPopoverDelegate {
 
     func apply(_ preferred: MenuBarMode) {
         let next: MenuBarMode = model.runner == nil ? .standard : preferred
-        guard mode != next else { return }
+        let updated = MenuPreferences()
+        guard mode != next || updated != preferences else { return }
+        preferences = updated
+        if next != .standard || updated.recentCount == 0 {
+            model.historyMenuModel?.refreshQuickItems(limit: 0)
+        }
         close()
         popover.contentViewController = nil
         mode = next
@@ -134,8 +140,11 @@ final class StatusMenuController: NSObject, NSPopoverDelegate {
     }
 
     func handleClick(secondary: Bool) {
-        switch mode.action(secondary: secondary) {
+        let action = model.runner == nil ? .menu : preferences.click(in: mode, secondary: secondary)
+        switch action {
         case .capture: model.runCaptureAction(.region)
+        case .record: model.runCaptureAction(.record)
+        case .history: model.toggleHistoryPanel()
         case .menu: toggle()
         case .none: break
         }
@@ -145,7 +154,7 @@ final class StatusMenuController: NSObject, NSPopoverDelegate {
         let symbol: String
         let description: String
         if let runner = model.runner {
-            symbol = runner.status.isRunning ? "clipboard" : "pause.circle"
+            symbol = runner.status.isRunning ? preferences.icon.rawValue : "pause.circle"
             description = runner.status.isRunning ? "ForgeClip：监听中" : "ForgeClip：已暂停"
         } else {
             symbol = "exclamationmark.circle"
@@ -156,7 +165,14 @@ final class StatusMenuController: NSObject, NSPopoverDelegate {
         item.button?.image =
             NSImage(systemSymbolName: symbol, accessibilityDescription: description)
             ?? NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: description)
-        item.button?.toolTip = mode == .minimal ? description + " · 左键截图，右键打开菜单" : description
+        let hint: String
+        switch preferences.click(in: mode, secondary: false) {
+        case .capture: hint = "左键截图，右键打开菜单"
+        case .record: hint = "左键录屏，右键打开菜单"
+        case .history: hint = "左键打开历史，右键打开菜单"
+        case .menu, .none: hint = "点按打开菜单"
+        }
+        item.button?.toolTip = model.runner == nil ? description : description + " · " + hint
     }
 
     func setVisible(_ visible: Bool) {
@@ -174,13 +190,13 @@ final class StatusMenuController: NSObject, NSPopoverDelegate {
             return
         }
         guard let button = item.button, button.window != nil else { return }
-        if mode == .standard { model.historyMenuModel?.refreshQuickItems() }
+        if mode == .standard { model.historyMenuModel?.refreshQuickItems(limit: preferences.recentCount) }
         if popover.contentViewController == nil {
-            let host = NSHostingController(rootView: MenuBarContentView(model: model, mode: mode))
+            let host = NSHostingController(rootView: MenuBarContentView(model: model, mode: mode, recentCount: preferences.recentCount))
             host.sizingOptions = []
             popover.contentViewController = host
         }
-        popover.contentSize = MenuLayout.size(for: mode, unavailable: model.runner == nil)
+        popover.contentSize = MenuLayout.size(for: mode, unavailable: model.runner == nil, recentCount: preferences.recentCount)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         if isShown { beginDismissalMonitoring() }
     }

@@ -5,12 +5,42 @@ import UniformTypeIdentifiers
 
 enum RecordingError: Error { case invalidRegion, noVideo, encoding, interrupted, microphone }
 
+struct RecordingPreferences: Sendable {
+    static let fpsKey = "recording.fps"
+    static let cursorKey = "recording.cursor"
+    static let formatKey = "recording.format"
+    static let gifSizeKey = "recording.gifSize"
+    static let folderKey = "recording.folder"
+    static let frameRates = [15, 30, 60]
+    static let gifSizes = [640, 960, 1280]
+    let fps: Int
+    let showsCursor: Bool
+    let gifSize: Int
+    let format: RecordingFormat?
+
+    init(defaults: UserDefaults = .standard) {
+        let rate = defaults.integer(forKey: Self.fpsKey)
+        fps = Self.frameRates.contains(rate) ? rate : 30
+        showsCursor = defaults.object(forKey: Self.cursorKey) as? Bool ?? true
+        let size = defaults.integer(forKey: Self.gifSizeKey)
+        gifSize = Self.gifSizes.contains(size) ? size : 960
+        format = defaults.string(forKey: Self.formatKey).flatMap(RecordingFormat.init(rawValue:))
+    }
+
+    func automaticFormat(hasAudio: Bool) -> RecordingFormat? {
+        format == .gif && hasAudio ? nil : format
+    }
+}
+
 struct RecordingRegion: Sendable {
+    let preferences: RecordingPreferences
     let source: CGRect
     let width: Int
     let height: Int
 
-    init(selection: CGRect, displaySize: CGSize, scale: CGFloat) throws {
+    init(selection: CGRect, displaySize: CGSize, scale: CGFloat,
+         preferences: RecordingPreferences = RecordingPreferences()) throws {
+        self.preferences = preferences
         guard scale.isFinite, scale > 0, CGRect(origin: .zero, size: displaySize).contains(selection) else {
             throw RecordingError.invalidRegion
         }
@@ -35,9 +65,9 @@ struct RecordingRegion: Sendable {
         // The two axes may round differently when scaling a large display down.
         config.preservesAspectRatio = false
         config.destinationRect = CGRect(x: 0, y: 0, width: width, height: height)
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 30)
+        config.minimumFrameInterval = CMTime(value: 1, timescale: Int32(preferences.fps))
         config.pixelFormat = kCVPixelFormatType_32BGRA
-        config.showsCursor = true
+        config.showsCursor = preferences.showsCursor
         config.capturesAudio = audio.system
         config.excludesCurrentProcessAudio = true
         config.sampleRate = 48_000
@@ -51,6 +81,7 @@ final class RecordingWriter: NSObject, SCStreamOutput, AVCaptureAudioDataOutputS
     let queue = DispatchQueue(label: "dev.forgeclip.recording", qos: .userInitiated)
     private let writer: AVAssetWriter
     private let input: AVAssetWriterInput
+    private let tick: CMTime
     enum Source: Sendable { case system, microphone }
     private var tracks = [Source: AVAssetWriterInput]()
     private var lastAudioTime = [Source: CMTime]()
@@ -71,6 +102,7 @@ final class RecordingWriter: NSObject, SCStreamOutput, AVCaptureAudioDataOutputS
     init(url: URL, region: RecordingRegion, audio: RecordingAudio = RecordingAudio(),
          interrupted: @escaping @Sendable () -> Void) throws {
         self.interrupted = interrupted
+        tick = CMTime(value: 1, timescale: Int32(region.preferences.fps))
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: region.width, AVVideoHeightKey: region.height,
@@ -249,7 +281,6 @@ final class RecordingWriter: NSObject, SCStreamOutput, AVCaptureAudioDataOutputS
         }
         // The last frame is essential on a static desktop. Let the encoder drain
         // instead of dropping this frame under load as we would during live capture.
-        let tick = CMTime(value: 1, timescale: 30)
         let end = max(stop, frame.presentationTimeStamp + tick)
         if end - frame.presentationTimeStamp > tick {
             if !input.isReadyForMoreMediaData && DispatchTime.now() < deadline {
@@ -284,7 +315,7 @@ final class RecordingWriter: NSObject, SCStreamOutput, AVCaptureAudioDataOutputS
 enum RecordingFormat: String, CaseIterable, Sendable {
     case mp4, mov, gif
 
-    func export(movie: URL, destination: CaptureDestination) async throws -> URL {
+    func export(movie: URL, destination: CaptureDestination, gifSize: Int = 960) async throws -> URL {
         let directory = try destination.directory()
         let name = "ForgeClip " + Date().formatted(.iso8601).replacingOccurrences(of: ":", with: "-")
             + " " + UUID().uuidString.prefix(6)
@@ -311,13 +342,13 @@ enum RecordingFormat: String, CaseIterable, Sendable {
                 guard export.status == .completed else { throw RecordingError.encoding }
             }
         case .gif:
-            try await Self.gif(movie: movie, to: staging)
+            try await Self.gif(movie: movie, to: staging, size: gifSize)
         }
         try fm.moveItem(at: staging, to: output)
         return output
     }
 
-    private static func gif(movie: URL, to url: URL) async throws {
+    private static func gif(movie: URL, to url: URL, size: Int) async throws {
         let asset = AVURLAsset(url: movie)
         let seconds = try await asset.load(.duration).seconds
         guard seconds.isFinite, seconds > 0 else { throw RecordingError.noVideo }
@@ -325,7 +356,7 @@ enum RecordingFormat: String, CaseIterable, Sendable {
         let delay = max(10, Int(ceil(seconds * 100 / 600)))
         let count = max(1, Int((seconds * 100 / Double(delay)).rounded()))
         let frames = AVAssetImageGenerator(asset: asset)
-        frames.maximumSize = CGSize(width: 960, height: 960)
+        frames.maximumSize = CGSize(width: size, height: size)
         frames.requestedTimeToleranceBefore = .zero
         frames.requestedTimeToleranceAfter = .zero
         guard let gif = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, count, nil)

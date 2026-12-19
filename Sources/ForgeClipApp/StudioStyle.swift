@@ -68,16 +68,9 @@ struct StudioButton: ButtonStyle {
 }
 struct StudioSwitch: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Button {
-            configuration.isOn.toggle()
-        } label: {
-            HStack {
-                configuration.label
-                Spacer()
-                StudioIcon(configuration.isOn ? "switchOn" : "switchOff")
-            }
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityValue(configuration.isOn ? "开启" : "关闭")
+        Toggle(isOn: configuration.$isOn) {
+            configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+        }.toggleStyle(.switch)
     }
 }
 

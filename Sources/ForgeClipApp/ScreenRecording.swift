@@ -295,8 +295,16 @@ final class ScreenRecording: NSObject, ObservableObject, SCStreamDelegate {
                     let names = missing.map { $0 == .system ? "系统声音" : "麦克风" }.sorted().joined(separator: "和")
                     notice.show("未收到" + names + "的音频，仍可导出画面")
                 }
+                let preferences = pending?.0.preferences
+                var hasAudio = false
+                if preferences?.format == .gif, let movie {
+                    // Never discard audio through a default GIF export, even after muting.
+                    let tracks = try? await AVURLAsset(url: movie).loadTracks(withMediaType: .audio)
+                    hasAudio = tracks?.isEmpty != true
+                }
                 phase = .chooseFormat
                 bringToFront()
+                if let format = preferences?.automaticFormat(hasAudio: hasAudio) { export(format) }
             } catch {
                 cleanup()
                 notice.show("未能生成录屏，请检查磁盘空间后重试")
@@ -307,10 +315,11 @@ final class ScreenRecording: NSObject, ObservableObject, SCStreamDelegate {
     func export(_ format: RecordingFormat) {
         guard phase == .chooseFormat, let movie else { return }
         phase = .exporting(format)
-        let destination = CaptureDestination()
+        let destination = CaptureDestination(recording: true)
+        let gifSize = pending?.0.preferences.gifSize ?? 960
         Task {
             do {
-                let url = try await format.export(movie: movie, destination: destination)
+                let url = try await format.export(movie: movie, destination: destination, gifSize: gifSize)
                 cleanup()
                 notice.show("已保存到 " + url.deletingLastPathComponent().lastPathComponent + " / " + url.lastPathComponent)
             } catch {
@@ -488,7 +497,7 @@ struct RecordingControls: View {
                 Text("导出").foregroundStyle(.secondary)
                 ForEach(RecordingFormat.allCases, id: \.self) { format in
                     Button(format.rawValue.uppercased()) { session.export(format) }
-                        .help(format == .gif ? "GIF 不含声音" : "保存到截图目录")
+                        .help(format == .gif ? "GIF 不含声音" : "保存到录屏目录")
                 }
                 Button(action: session.discard) {
                     Image(systemName: "trash").foregroundStyle(Color.red)

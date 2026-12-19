@@ -18,6 +18,7 @@ public final class SettingsEditorModel: ObservableObject {
     @Published public private(set) var lastSavedMessage: String?
 
     private let settingsService: SettingsService
+    var didSave: ((ForgeClipSettings) -> Void)?
 
     public init(settingsService: SettingsService) {
         self.settingsService = settingsService
@@ -36,9 +37,12 @@ public final class SettingsEditorModel: ObservableObject {
     @discardableResult
     public func addExcludedBundleID() -> Bool {
         let normalized = Self.normalizedBundleID(newExcludedBundleID)
-        guard !normalized.isEmpty,
-              !excludedBundleIDs.contains(normalized)
-        else {
+        guard !normalized.isEmpty, !normalized.contains(where: \.isWhitespace) else {
+            lastErrorMessage = "请输入有效的应用标识符"
+            return false
+        }
+        guard !excludedBundleIDs.contains(normalized) else {
+            lastErrorMessage = "该应用已在排除列表中"
             return false
         }
 
@@ -60,8 +64,16 @@ public final class SettingsEditorModel: ObservableObject {
     /// Applies switches and exclusions without committing a numeric field still being edited.
     @discardableResult
     public func saveImmediateChanges() -> Bool {
+        saveSettings(limits: nil)
+    }
+
+    private func saveSettings(limits: (count: Int, length: Int)?) -> Bool {
         do {
             try settingsService.update { settings in
+                if let limits {
+                    settings.maxHistoryCount = limits.count
+                    settings.maxContentLength = limits.length
+                }
                 settings.launchAtLogin = launchAtLogin
                 settings.recordSensitiveContent = recordSensitiveContent
                 settings.enableSensitiveDetection = enableSensitiveDetection
@@ -71,9 +83,14 @@ public final class SettingsEditorModel: ObservableObject {
                 settings.excludedBundleIDs = excludedBundleIDs
             }
             lastErrorMessage = nil
+            didSave?(settingsService.settings)
             lastSavedMessage = "更改已生效"
             return true
         } catch {
+            let count = maxHistoryCountText, length = maxContentLengthText
+            apply(settingsService.settings)
+            maxHistoryCountText = count
+            maxContentLengthText = length
             lastErrorMessage = "无法保存设置：\(String(describing: type(of: error)))"
             lastSavedMessage = nil
             return false
@@ -101,27 +118,10 @@ public final class SettingsEditorModel: ObservableObject {
             return false
         }
 
-        do {
-            try settingsService.update { settings in
-                settings.maxHistoryCount = maxHistoryCount
-                settings.maxContentLength = maxContentLength
-                settings.launchAtLogin = launchAtLogin
-                settings.recordSensitiveContent = recordSensitiveContent
-                settings.enableSensitiveDetection = enableSensitiveDetection
-                settings.defaultHotkey = defaultHotkey
-                settings.pasteAfterSelection = pasteAfterSelection
-                settings.showSourceApp = showSourceApp
-                settings.excludedBundleIDs = excludedBundleIDs
-            }
-            apply(settingsService.settings)
-            lastErrorMessage = nil
-            lastSavedMessage = "更改已生效"
-            return true
-        } catch {
-            lastErrorMessage = "无法保存设置：\(String(describing: type(of: error)))"
-            lastSavedMessage = nil
-            return false
-        }
+        guard saveSettings(limits: (maxHistoryCount, maxContentLength)) else { return false }
+        maxHistoryCountText = String(maxHistoryCount)
+        maxContentLengthText = String(maxContentLength)
+        return true
     }
 
     private func apply(_ settings: ForgeClipSettings) {

@@ -66,7 +66,7 @@ struct StudioTests {
         let path = folder.appending(path: "sample.sqlite").path
         try populate(SQLiteClipStore(path: path))
         let model = ForgeClipAppModel(
-            environment: ["FORGECLIP_DATABASE_PATH": path], startBackgroundServices: false)
+            environment: ["FORGECLIP_DATABASE_PATH": path], startBackgroundServices: false, pasteboardReader: EmptyStudioPasteboard())
         let history = try #require(model.historyMenuModel)
         let settings = try #require(model.settingsEditorModel)
         let runner = try #require(model.runner)
@@ -107,11 +107,17 @@ struct StudioTests {
             #expect(history.selectedItemID == "3")
         }
         keys.handle = nil
+        let domain = UUID().uuidString
+        let prefs = try #require(UserDefaults(suiteName: domain))
+        defer { prefs.removePersistentDomain(forName: domain) }
+        prefs.set("standard", forKey: MenuBarMode.defaultsKey)
         for tab in SettingsTab.allCases {
-            let view = SettingsView(
-                model: settings, databasePath: "~/Library/Application Support/ForgeClip/forgeclip.sqlite",
-                selectedTab: tab)
-            try await render(view, size: CGSize(width: 740, height: 540), style: .darkAqua, name: tab.art) {}
+            for style in [NSAppearance.Name.darkAqua, .aqua] {
+                let view = SettingsView(
+                    model: settings, databasePath: "~/Library/Application Support/ForgeClip/forgeclip.sqlite",
+                    runner: runner, selectedTab: tab).defaultAppStorage(prefs)
+                try await render(view, size: CGSize(width: 740, height: 620), style: style, name: tab.art) {}
+            }
         }
     }
 
@@ -210,4 +216,10 @@ struct StudioTests {
         try data.write(to: URL(fileURLWithPath: ".local/studio-\(name)-\(theme).png"))
         try check()
     }
+}
+
+
+final class EmptyStudioPasteboard: PasteboardReading {
+    let changeCount = 0
+    func stringContent() -> String? { nil }
 }

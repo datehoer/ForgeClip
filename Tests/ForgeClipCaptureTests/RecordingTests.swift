@@ -440,3 +440,65 @@ extension RecordingTests {
         #expect(RecordingControls.elapsedLabel(3605) == "1:00:05")
     }
 }
+
+extension RecordingTests {
+    @Test func recordingDefaultsAndAudioSafeGIFSelection() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let initial = RecordingPreferences(defaults: defaults)
+        #expect(initial.format == nil && initial.showsCursor && initial.fps == 30 && initial.gifSize == 960)
+        defaults.set("gif", forKey: RecordingPreferences.formatKey)
+        defaults.set(60, forKey: RecordingPreferences.fpsKey)
+        defaults.set(1280, forKey: RecordingPreferences.gifSizeKey)
+        defaults.set(false, forKey: RecordingPreferences.cursorKey)
+        defaults.set("/tmp/images", forKey: "capture.folder")
+        #expect(CaptureDestination(defaults: defaults, recording: true).path == "/tmp/images")
+        defaults.set("/tmp/video", forKey: RecordingPreferences.folderKey)
+        #expect(CaptureDestination(defaults: defaults, recording: true).path == "/tmp/video")
+        #expect(CaptureDestination(defaults: defaults).path == "/tmp/images")
+        let selected = RecordingPreferences(defaults: defaults)
+        #expect(selected.automaticFormat(hasAudio: true) == nil)
+        #expect(selected.automaticFormat(hasAudio: false) == .gif)
+        #expect(selected.gifSize == 1280)
+        let rect = CGRect(x: 0, y: 0, width: 1200, height: 800)
+        let region = try RecordingRegion(selection: rect, displaySize: rect.size, scale: 1, preferences: selected)
+        defaults.set(0, forKey: RecordingPreferences.fpsKey)
+        defaults.set(99999, forKey: RecordingPreferences.gifSizeKey)
+        defaults.set(true, forKey: RecordingPreferences.cursorKey)
+        defaults.set("mov", forKey: RecordingPreferences.formatKey)
+        let fallback = RecordingPreferences(defaults: defaults)
+        #expect(fallback.fps == 30 && fallback.gifSize == 960)
+        #expect(fallback.automaticFormat(hasAudio: true) == .mov)
+        for system in [true, false] {
+            let config = region.configuration(audio: RecordingAudio(system: system))
+            #expect(!config.showsCursor && config.capturesAudio == system)
+            #expect(config.minimumFrameInterval == CMTime(value: 1, timescale: 60))
+        }
+    }
+}
+
+extension RecordingEditorTests {
+    @Test func directRecordingOpensOptionsAfterSelectionInsteadOfCopying() throws {
+        _ = NSApplication.shared
+        let snapshot = try sample(1400, 800)
+        let panel = CapturePanel(contentRect: snapshot.bounds, styleMask: [.borderless, .nonactivatingPanel],
+                                 backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        for direct in [false, true] {
+            var selected = [CGRect]()
+            let editor = CaptureEditor(snapshot: snapshot, selected: nil, previous: nil, windows: [],
+                                       recordingSelection: direct) { selected.append($0) }
+            editor.completed = { _, _, _ in Issue.record("Unexpected screenshot output") }
+            editor.install(in: panel, imageRect: snapshot.bounds)
+            func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) throws -> NSEvent {
+                try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: [],
+                    timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+            }
+            editor.mouseDown(with: try mouse(.leftMouseDown, 20, 30))
+            editor.mouseUp(with: try mouse(.leftMouseUp, 400, 260))
+            #expect(selected == (direct ? [CGRect(x: 20, y: 30, width: 380, height: 230)] : []))
+        }
+    }
+}

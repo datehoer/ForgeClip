@@ -30,15 +30,26 @@ public struct HistoryMenuItem: Equatable, Identifiable {
     }
 
     private static func preview(for content: String, limit: Int) -> String {
-        let collapsed = content.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard collapsed.count > limit else {
-            return collapsed
+        // Stop at the first overflow instead of splitting the full clipboard payload.
+        guard limit > 0 else { return "" }
+        var result = ""
+        var space = false
+        var length = 0
+        for character in content {
+            if character.isWhitespace {
+                space = length > 0
+                continue
+            }
+            length += space ? 2 : 1
+            if length > limit {
+                let dots = min(3, limit)
+                return String(result.prefix(limit - dots)) + String(repeating: ".", count: dots)
+            }
+            if space { result.append(" ") }
+            result.append(character)
+            space = false
         }
-
-        let suffixLength = 3
-        let prefixCount = max(0, limit - suffixLength)
-        let endIndex = collapsed.index(collapsed.startIndex, offsetBy: prefixCount)
-        return String(collapsed[..<endIndex]) + "..."
+        return result
     }
 }
 
@@ -59,7 +70,19 @@ public final class HistoryMenuModel: ObservableObject {
 
     private let clipService: ClipService
     private let pasteService: PasteService
-    private let limit: Int
+    @Published public private(set) var pasteAfterSelection = true
+    @Published public private(set) var showSourceApp = true
+    private var limit: Int
+
+    public func applySettings(_ settings: ForgeClipSettings) {
+        if pasteAfterSelection != settings.pasteAfterSelection { pasteAfterSelection = settings.pasteAfterSelection }
+        if showSourceApp != settings.showSourceApp { showSourceApp = settings.showSourceApp }
+        if limit != settings.maxHistoryCount {
+            limit = settings.maxHistoryCount
+            if !items.isEmpty || canLoadMore { refresh() }
+        }
+    }
+
     private let pageSize: Int
 
     public init(
@@ -78,10 +101,16 @@ public final class HistoryMenuModel: ObservableObject {
     @Published public private(set) var quickLoadFailed = false
 
     // A compact popup must not overwrite the full panel's query, pagination or selection.
-    public func refreshQuickItems() {
+    public func refreshQuickItems(limit: Int = 3) {
+        guard limit > 0 else {
+            if !quickItems.isEmpty { quickItems = [] }
+            if quickLoadFailed { quickLoadFailed = false }
+            return
+        }
         do {
-            quickItems = try clipService.latestCopies(limit: 3).map { HistoryMenuItem(clip: $0) }
-            quickLoadFailed = false
+            let latest = try clipService.latestCopies(limit: limit).map { HistoryMenuItem(clip: $0) }
+            if quickItems != latest { quickItems = latest }
+            if quickLoadFailed { quickLoadFailed = false }
         } catch {
             quickItems = []
             quickLoadFailed = true
@@ -141,17 +170,26 @@ public final class HistoryMenuModel: ObservableObject {
     public func paste(
         id: String,
         mode: PasteMode = .normal,
-        shouldTriggerPaste: Bool = true,
+        shouldTriggerPaste: Bool? = nil,
         now: Date = Date()
     ) -> PasteResult? {
         do {
             let result = try pasteService.paste(
                 id: id,
                 mode: mode,
-                shouldTriggerPaste: shouldTriggerPaste,
+                shouldTriggerPaste: shouldTriggerPaste ?? (mode == .plainText || pasteAfterSelection),
                 now: now
             )
-            refresh()
+            // A paste changes counters, not the copy order or current search page.
+            if case .pasted(let clip) = result {
+                let updated = HistoryMenuItem(clip: clip)
+                if let index = items.firstIndex(where: { $0.id == id }) { items[index] = updated }
+                if let index = quickItems.firstIndex(where: { $0.id == id }) { quickItems[index] = updated }
+                if lastErrorMessage != nil { lastErrorMessage = nil }
+            } else {
+                quickItems.removeAll { $0.id == id }
+                refresh()
+            }
             return result
         } catch {
             lastErrorMessage = "无法粘贴记录：\(String(describing: type(of: error)))"
@@ -162,7 +200,7 @@ public final class HistoryMenuModel: ObservableObject {
     @discardableResult
     public func pasteSelected(
         mode: PasteMode = .normal,
-        shouldTriggerPaste: Bool = true,
+        shouldTriggerPaste: Bool? = nil,
         now: Date = Date()
     ) -> PasteResult? {
         guard let selectedItemID else {
@@ -238,7 +276,8 @@ public final class HistoryMenuModel: ObservableObject {
             let matchingCount = counts.total
 
             let offset = reset ? 0 : items.count
-            let loadableCount = min(limit, matchingCount)
+            // Storage limits apply to unpinned items only. Always keep pins reachable.
+            let loadableCount = counts.pinned + min(limit, max(0, matchingCount - counts.pinned))
             let remainingCount = max(0, loadableCount - offset)
             guard remainingCount > 0 else {
                 if reset {

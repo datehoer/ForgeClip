@@ -53,7 +53,7 @@ struct AutomaticUpdateTests {
             fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FORGECLIP_UPDATE_FIXTURES"]))
         let installed = folder.appendingPathComponent("ForgeClip.app")
         try fm.copyItem(at: fixtures.appendingPathComponent("ForgeClip.app"), to: installed)
-        let version = try #require(ClipVersion("0.2.5"))
+        let version = try #require(ClipVersion(ProcessInfo.processInfo.environment["FORGECLIP_UPDATE_VERSION"] ?? "0.2.5"))
         let archive = fixtures.appendingPathComponent(version.archive)
         let package = try UpdatePackage.prepare(archive: archive, installed: installed, version: version)
         try package.swap()

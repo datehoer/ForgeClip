@@ -467,3 +467,68 @@ private final class HistoryFakeImageStore: ClipImageStoring {
         URL(fileURLWithPath: "/tmp").appendingPathComponent(relativePath)
     }
 }
+
+extension HistoryMenuModelTests {
+    @Test func liveSettingsControlPasteSourceAndHistoryLimit() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("history.sqlite").path
+        let writer = HistoryFakePasteboardWriter()
+        let trigger = HistoryFakePasteTrigger()
+        let services = try ForgeClipAppBootstrap.makeAppServices(
+            databasePath: path, settingsPath: dir.appendingPathComponent("settings.json").path,
+            pasteboardWriter: writer, pasteTrigger: trigger)
+        let service = try ClipStorage(path: path).service()
+        for i in 0..<6 {
+            let clip = try #require(service.record(content: "test row \(i)", now: Date(timeIntervalSince1970: Double(i))).acceptedItem)
+            if i < 2 { try service.setPinned(id: clip.id, isPinned: true) }
+        }
+        let model = services.historyMenuModel
+        let editor = services.settingsEditorModel
+        model.refresh()
+        #expect(model.items.count == 6)
+        editor.maxHistoryCountText = "1"
+        editor.pasteAfterSelection = false
+        editor.showSourceApp = false
+        #expect(editor.save())
+        #expect(!model.showSourceApp && !model.pasteAfterSelection)
+        #expect(model.items.count == 3 && model.items.filter(\.isPinned).count == 2)
+        #expect(try service.counts(query: "").total == 6)
+        model.refreshQuickItems(limit: 5)
+        #expect(model.quickItems.count == 5)
+        let latest = try #require(model.quickItems.first)
+        model.paste(id: latest.id)
+        #expect(trigger.triggerCount == 0 && writer.writes.count == 1)
+        #expect(model.quickItems.first?.pasteCount == 1 && model.items.last?.pasteCount == 1)
+        model.paste(id: latest.id, mode: .plainText)
+        #expect(trigger.triggerCount == 1)
+        editor.pasteAfterSelection = true
+        #expect(editor.saveImmediateChanges())
+        model.paste(id: latest.id)
+        #expect(trigger.triggerCount == 2)
+        model.refreshQuickItems(limit: 0)
+        #expect(model.quickItems.isEmpty && model.items.count == 3)
+    }
+
+    @Test func pasteKeepsSearchPagesAndSelection() throws {
+        let fixture = HistoryMenuFixture(pageSize: 2)
+        for i in 0..<5 { try fixture.clipService.record(content: "match \(i)") }
+        let model = fixture.model
+        model.updateQuery("match")
+        model.loadMore()
+        let original = model.items.map(\.id)
+        let last = try #require(original.last)
+        model.select(id: last)
+        model.pasteSelected(shouldTriggerPaste: false)
+        #expect(model.items.map(\.id) == original && model.canLoadMore)
+        #expect(model.selectedItemID == last && model.items.last?.pasteCount == 1)
+    }
+
+    @Test func previewCollapsesUnicodeRunsWithoutSplittingCharacters() throws {
+        let fixture = HistoryMenuFixture()
+        let clip = try #require(fixture.clipService.record(content: "   你\t 👨‍👩‍👧‍👦\n\n好   ").acceptedItem)
+        #expect(HistoryMenuItem(clip: clip, previewLimit: 5).preview == "你 👨‍👩‍👧‍👦 好")
+        #expect(HistoryMenuItem(clip: clip, previewLimit: 4).preview == "你...")
+        #expect(HistoryMenuItem(clip: clip, previewLimit: 0).preview.isEmpty)
+    }
+}

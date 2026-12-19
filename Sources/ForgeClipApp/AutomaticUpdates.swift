@@ -128,6 +128,12 @@ struct UpdatePackage: Sendable {
 }
 
 enum AutomaticUpdates {
+    static let enabledKey = "updates.enabled"
+
+    static func enabled(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: enabledKey) as? Bool ?? true
+    }
+
     static let log = Logger(subsystem: "dev.forgeclip.ForgeClip", category: "updates")
     static let inbox = URL.applicationSupportDirectory.appendingPathComponent(
         "ForgeClip/Updates", isDirectory: true)
@@ -147,6 +153,7 @@ enum AutomaticUpdates {
             log.info("Stable release check complete. No newer package.")
             return
         }
+        guard enabled() else { return }
         let (archive, reply) = try await session.download(from: url)
         defer { try? FileManager.default.removeItem(at: archive) }
         guard (reply as? HTTPURLResponse)?.statusCode == 200,
@@ -193,6 +200,11 @@ enum AutomaticUpdates {
             try? await Task.sleep(for: .seconds(5))
             var nextCheck = Date.distantPast
             while !Task.isCancelled {
+                guard enabled() else {
+                    nextCheck = .distantPast
+                    try? await Task.sleep(for: .seconds(60))
+                    continue
+                }
                 if Date() >= nextCheck {
                     do {
                         try await checkGitHub(current: current)
@@ -204,7 +216,7 @@ enum AutomaticUpdates {
                 }
                 for (version, archive) in (try? pending(in: inbox, after: current)) ?? [] {
                     do {
-                        guard await model.canRestartForUpdate else {
+                        guard enabled(), await model.canRestartForUpdate else {
                             log.info("Waiting for ForgeClip to be idle.")
                             break
                         }
@@ -226,7 +238,7 @@ enum AutomaticUpdates {
     static func apply(_ package: UpdatePackage, model: ForgeClipAppModel) async throws -> Bool {
         var preservePrevious = false
         defer { if !preservePrevious { try? FileManager.default.removeItem(at: package.staging) } }
-        guard model.canRestartForUpdate else { return false }
+        guard enabled(), model.canRestartForUpdate else { return false }
         try package.swap()
         preservePrevious = true
         let configuration = NSWorkspace.OpenConfiguration()

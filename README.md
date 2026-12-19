@@ -4,7 +4,7 @@ ForgeClip is a local-first macOS clipboard context center for developer workflow
 
 ## Design System
 
-The supplied design system is stored at [designs/ForgeClip-Design-System](designs/ForgeClip-Design-System/README.md), with its original archive at `designs/ForgeClip-Design-System.zip`. The original SwiftUI theme uses the bundled tokens. The compact menu uses the ForgeClip 2.0 Menu Bar Lab palette and bundled SVGs. The default menu is 248 × 224 pt and standard mode is 268 × 246 pt. Components for features beyond the current MVP remain design references.
+The supplied design system is stored at [designs/ForgeClip-Design-System](designs/ForgeClip-Design-System/README.md), with its original archive at `designs/ForgeClip-Design-System.zip`. The original SwiftUI theme uses the bundled tokens. The compact menu uses the ForgeClip 2.0 Menu Bar Lab palette and bundled SVGs. The minimal menu is 248 × 252 pt. Standard mode is 282 pt wide and adapts to the chosen number of recent items. Components for features beyond the current MVP remain design references.
 
 ## Feature Designs
 
@@ -60,7 +60,7 @@ For consistent screen capture permissions, keep using the installed app with the
 
 ### 自动更新
 
-安装在「应用程序」中的 ForgeClip 启动后会检查 [GitHub Releases](https://github.com/datehoer/ForgeClip/releases)，随后每 6 小时检查一次。只请求公开的发布信息和安装包，不发送剪贴板、截图或历史记录。网络失败时 1 小时后重试。退出应用后没有常驻更新服务。
+默认情况下，安装在「应用程序」中的 ForgeClip 启动后会检查 [GitHub Releases](https://github.com/datehoer/ForgeClip/releases)，随后每 6 小时检查一次。只请求公开的发布信息和安装包，不发送剪贴板、截图或历史记录。网络失败时 1 小时后重试。退出应用后没有常驻更新服务。可在「设置 → 通用」关闭自动检查和安装更新。
 
 - 正式版本使用三段数字，例如 `v0.2.6`，附件命名为 `ForgeClip-0.2.6-arm64.zip`。压缩包顶层为 `ForgeClip.app`。草稿、预发布、其他架构和旧版本会跳过。
 - 本地开发可在仓库执行 `mkdir -p .local && touch .local/automatic-updates`。之后通过 `scripts/build-app-bundle.sh` 构建默认 Release 版本时，会将签名包送入本机更新目录。移除这个标记即可停止本地投递。指定自定义输出目录的构建默认不投递。每次发布都要提高版本号。
@@ -69,23 +69,25 @@ For consistent screen capture permissions, keep using the installed app with the
 
 ## 菜单栏模式
 
-在「设置 → 通用 → 菜单栏模式」切换，选择立即生效并保存。旧版已隐藏图标的用户会保留隐藏偏好。
+在「设置 → 菜单栏」选择模式、图标和左键动作。暂停监听时会显示暂停标记。现有用户保留原模式。右键或按住 Control 点按图标始终打开菜单。
 
-- **极简（默认）**　左键直接框选截图。右键或按住 Control 点按可打开工具菜单，不展示剪贴板内容。
-- **标准**　点按图标可以截图、贴图，或直接粘贴最近三条复制记录。搜索、分类和管理记录请打开历史中心。
-- **隐藏**　不显示常驻图标。用历史快捷键打开历史面板，再通过「设置」切换模式。清除历史快捷键时会自动恢复极简图标。
+- **极简（默认）**　左键默认直接截图。工具菜单不读取或展示最近复制的内容。
+- **标准**　左键默认打开菜单。可直接截图、录屏、贴图、打开历史或设置。最近复制默认显示 3 条，可选 0–5 条，设为 0 时不加载预览。
+- **隐藏**　不显示常驻图标。用历史快捷键打开面板，再通过齿轮进入设置。未设置历史快捷键时无法隐藏，清除该快捷键会自动恢复图标。
 
-三种模式共用已配置的全局快捷键，默认 ⌘⌥⇧A 区域截图，⌘⇧V 打开历史。更改菜单栏模式不会重置快捷键。
+左键还可单独指定为打开菜单、区域截图、选区录屏或打开历史。选「跟随模式」恢复模式默认行为。全局快捷键集中在「设置 → 快捷键」，可以修改、清除或恢复默认。默认 ⌘⌥⇧A 截图、⌘⇧V 打开历史，录屏快捷键默认未绑定。
+
+「设置 → 通用」可暂停监听、更改历史数量与文本长度限制、控制是否显示来源应用，以及设置点按菜单记录或在历史中按回车时自动粘贴还是只复制。隐藏来源只影响显示。置顶记录不占用未置顶记录上限。下次写入时才清理超额记录。「隐私与安全」可选择应用或输入 Bundle ID 添加排除规则。
 
 ## 截图、录屏与贴图
 
-极简模式点按菜单栏图标，或按 ⌘⌥⇧A。缺少录屏权限时，屏幕底部会显示引导。点「打开系统设置」后，打开 ForgeClip 的开关。若列表里没有它，可将引导条里的 ForgeClip.app 拖到列表，或点「＋」添加。按系统提示退出并重新打开应用，再次发起截图。拖动框选，点按高亮窗口选择可见区域，F 选整屏，D 恢复上次选区。回车复制，⌘S 保存，⇧⌘S 同时保存与复制，T 贴到桌面，Esc 取消。可在「设置 → 截图」自定义全局键、双击动作、保存格式和目录。
+极简模式点按菜单栏图标，或按 ⌘⌥⇧A。缺少录屏权限时，屏幕底部会显示引导。点「打开系统设置」后，打开 ForgeClip 的开关。若列表里没有它，可将引导条里的 ForgeClip.app 拖到列表，或点「＋」添加。按系统提示退出并重新打开应用，再次发起截图。拖动框选，点按高亮窗口选择可见区域，F 选整屏，D 恢复上次选区。回车复制，⌘S 保存，⇧⌘S 同时保存与复制，T 贴到桌面，Esc 取消。可在「设置 → 截图与贴图」配置双击动作、是否将截图加入历史、保存格式和目录。
 
-**录屏**　按 ⌘⌥⇧A 框选区域、点选窗口或按 F 选整屏，再按 R 或点工具栏的摄像机。分别选择「系统声音」和「麦克风」，再点「开始录制」。红框内录制实时画面和鼠标。录制范围固定，移动窗口时不会跟随。切换桌面、屏幕休眠或显示配置变化会结束录制。点红色停止按钮后选 MP4、MOV 或循环 GIF，文件保存到截图目录（默认 `~/Pictures/ForgeClip`）。点垃圾桶并确认可丢弃。视频为 H.264，最高 30 帧/秒。GIF 最长边 960 像素，最高 10 帧/秒，长录屏会降低帧率。
+**录屏**　点菜单中的「录屏」或使用选区录屏快捷键，框选后即可选择声音。也可以按 ⌘⌥⇧A 框选区域、点选窗口或按 F 选整屏，再按 R 或点工具栏的摄像机。分别选择「系统声音」和「麦克风」，再点「开始录制」。红框内录制实时画面和鼠标。录制范围固定，移动窗口时不会跟随。切换桌面、屏幕休眠或显示配置变化会结束录制。默认停止后选择 MP4、MOV 或循环 GIF，也可点垃圾桶并确认丢弃。在「设置 → 录屏」可以指定自动导出格式与独立目录，默认跟随截图目录。选择自动导出 GIF 且视频含音轨时会再次询问。可设置是否录制鼠标、视频最高帧率（15、30、60 帧/秒，默认 30）及 GIF 最长边（640、960、1280 像素，默认 960）。实际帧率取决于设备和画面变化。GIF 最高 10 帧/秒，长录屏会降低帧率。
 
-两个声音来源默认关闭，可在「设置 → 截图与贴图 → 选区录屏」更改默认值。录制中可点扬声器或麦克风分别开关，紫色表示开启。点「暂停」会停住计时、画面和声音，点「继续」后接着录。暂停时也能调整声音或直接结束，导出文件跳过暂停时段。录制前和录制中的选择只影响本次。系统声音包括选区外应用的声音。启用麦克风后，首次录制会请求权限。MP4 和 MOV 会混合所选声音，GIF 始终无声。使用扬声器时麦克风可能再次收到电脑声音，建议戴耳机。
+两个声音来源默认关闭，可在「设置 → 录屏」更改默认值。录制中可点扬声器或麦克风分别开关，紫色表示开启。点「暂停」会停住计时、画面和声音，点「继续」后接着录。暂停时也能调整声音或直接结束，导出文件跳过暂停时段。录制前和录制中的选择只影响本次。系统声音包括选区外应用的声音。启用麦克风后，首次录制会请求权限。MP4 和 MOV 会混合所选声音，GIF 始终无声。使用扬声器时麦克风可能再次收到电脑声音，建议戴耳机。
 
-「设置 → 截图与贴图 → 提示音」可分别关闭截图音效和录屏开始、结束提示音。两类提示音默认开启。截图成功复制、保存或贴到桌面时响一次，取消时不响。
+在「截图与贴图」中可关闭截图音效，在「录屏」中可关闭录屏开始、结束提示音。两类提示音默认开启。截图成功复制、保存或贴到桌面时响一次，取消时不响。
 
 录屏不会写入剪贴板或历史，历史排除规则不会遮挡实时画面。请先移走选区内的隐私内容。截图标注不会应用到视频，有标注时需先按 Q 清空。独立窗口截图和贴图编辑不提供录屏。导出失败可重试，请在退出 ForgeClip 前保存录屏。
 

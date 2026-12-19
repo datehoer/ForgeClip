@@ -7,13 +7,19 @@ import SwiftUI
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
 
-    func show(model: SettingsEditorModel, databasePath: String) {
+    func show(model: SettingsEditorModel, databasePath: String, runner: ClipboardPollingRunner?,
+              changeMonitoring: @escaping (Bool) -> Void) {
         NSApp.setActivationPolicy(.accessory)
-        let window = window ?? makeWindow(model: model, databasePath: databasePath)
+        let window = window ?? makeWindow(model: model, databasePath: databasePath, runner: runner,
+                                           changeMonitoring: changeMonitoring)
         if window.isMiniaturized { window.deminiaturize(nil) }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        sender.makeFirstResponder(nil)
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -30,7 +36,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         return CGWindowID(exactly: window.windowNumber)
     }
 
-    func makeWindow(model: SettingsEditorModel, databasePath: String) -> NSWindow {
+    func makeWindow(model: SettingsEditorModel, databasePath: String, runner: ClipboardPollingRunner? = nil,
+                    changeMonitoring: @escaping (Bool) -> Void = { _ in }) -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: ForgeClipMetrics.settingsWidth, height: 540),
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView, .resizable],
@@ -41,11 +48,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.title = "ForgeClip 设置"
         window.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
         let host = NSHostingController(
-            rootView: SettingsView(model: model, databasePath: databasePath)
+            rootView: SettingsView(model: model, databasePath: databasePath, runner: runner,
+                                   changeMonitoring: changeMonitoring)
         )
         host.sizingOptions = []
         window.contentViewController = host
         installStudioChrome(window, size: CGSize(width: ForgeClipMetrics.settingsWidth, height: 540))
+        let available = NSScreen.main?.visibleFrame.height ?? 620
+        window.setContentSize(CGSize(width: ForgeClipMetrics.settingsWidth, height: min(620, max(540, available - 48))))
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.collectionBehavior = [.moveToActiveSpace]

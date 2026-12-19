@@ -7,8 +7,8 @@ import Testing
 
 struct MenuLifecycleTests {
     @MainActor @Test func compactMenuResourcesAndSizes() throws {
-        #expect(MenuLayout.size(for: .minimal) == CGSize(width: 248, height: 224))
-        #expect(MenuLayout.size(for: .standard) == CGSize(width: 268, height: 246))
+        #expect(MenuLayout.size(for: .minimal) == CGSize(width: 248, height: 252))
+        #expect(MenuLayout.size(for: .standard) == CGSize(width: 282, height: 246))
         for glyph in MenuGlyph.allCases {
             let size: CGFloat =
                 switch glyph {
@@ -63,7 +63,7 @@ struct MenuLifecycleTests {
         let first = try #require(service.recent(limit: 5).last)
         _ = try service.setPinned(id: first.id, isPinned: true)
         let model = ForgeClipAppModel(
-            environment: ["FORGECLIP_DATABASE_PATH": path], startBackgroundServices: false)
+            environment: ["FORGECLIP_DATABASE_PATH": path], startBackgroundServices: false, pasteboardReader: EmptyStudioPasteboard())
         let history = try #require(model.historyMenuModel)
         history.updateQuery("Example 0")
         history.refreshQuickItems()
@@ -84,7 +84,7 @@ struct MenuLifecycleTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let model = ForgeClipAppModel(
             environment: ["FORGECLIP_DATABASE_PATH": folder.appending(path: "test.sqlite").path],
-            startBackgroundServices: false)
+            startBackgroundServices: false, pasteboardReader: EmptyStudioPasteboard())
         let menu = StatusMenuController(model: model)
         let target = PassivePanel(frame: NSRect(x: 60, y: 120, width: 50, height: 50))
         let sink = ClickSink()
@@ -168,7 +168,7 @@ struct MenuLifecycleTests {
             content: "func upsertClip(_ item: ClipItem) throws {\n    try store.save(item)\n}",
             now: Date().addingTimeInterval(-120))
         let model = ForgeClipAppModel(
-            environment: ["FORGECLIP_DATABASE_PATH": path], startBackgroundServices: false)
+            environment: ["FORGECLIP_DATABASE_PATH": path], startBackgroundServices: false, pasteboardReader: EmptyStudioPasteboard())
         let history = try #require(model.historyMenuModel)
         // Render the active badge without polling the real pasteboard during this test.
         model.runner?.start(interval: 3600)
@@ -256,4 +256,39 @@ private final class ClickSink: NSView {
     override func mouseDown(with event: NSEvent) { lastClick = event.type }
     override func rightMouseDown(with event: NSEvent) { lastClick = event.type }
     override func otherMouseDown(with event: NSEvent) { lastClick = event.type }
+}
+
+extension MenuLifecycleTests {
+    @Test func primaryClickNeverRemovesSecondaryAccessOrHiddenMode() throws {
+        let suite = UUID().uuidString
+        let prefs = try #require(UserDefaults(suiteName: suite))
+        defer { prefs.removePersistentDomain(forName: suite) }
+        let initial = MenuPreferences(defaults: prefs)
+        #expect(initial.primary == .automatic && initial.recentCount == 3)
+        #expect(initial.icon == .clipboard)
+        prefs.set("camera", forKey: StatusIcon.key)
+        #expect(MenuPreferences(defaults: prefs).icon == .camera)
+        #expect(initial.click(in: .minimal, secondary: false) == .capture)
+        #expect(initial.click(in: .standard, secondary: false) == .menu)
+        for (setting, action) in [(MenuPrimaryAction.history, MenuBarMode.Action.history),
+                                  (.capture, .capture), (.record, .record), (.menu, .menu)] {
+            prefs.set(setting.rawValue, forKey: MenuPrimaryAction.key)
+            let configured = MenuPreferences(defaults: prefs)
+            for mode in [MenuBarMode.minimal, .standard] {
+                #expect(configured.click(in: mode, secondary: false) == action)
+                #expect(configured.click(in: mode, secondary: true) == .menu)
+            }
+            #expect(configured.click(in: .hidden, secondary: false) == .none)
+            #expect(configured.click(in: .hidden, secondary: true) == .none)
+        }
+        prefs.set(-1, forKey: MenuPreferences.recentKey)
+        #expect(MenuPreferences(defaults: prefs).recentCount == 0)
+        prefs.set(100, forKey: MenuPreferences.recentKey)
+        #expect(MenuPreferences(defaults: prefs).recentCount == 5)
+        #expect(MenuLayout.size(for: .standard, recentCount: 0).height == 116)
+        #expect(MenuLayout.size(for: .standard, recentCount: 5).height == 314)
+        #expect(AutomaticUpdates.enabled(in: prefs))
+        prefs.set(false, forKey: AutomaticUpdates.enabledKey)
+        #expect(!AutomaticUpdates.enabled(in: prefs))
+    }
 }

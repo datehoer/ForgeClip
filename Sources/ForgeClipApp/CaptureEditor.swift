@@ -25,6 +25,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     private let previous: CGRect?
     private let windows: [(CGRect, CGWindowID)]
     private let toolbar = NSStackView()
+    private let recordingSelection: Bool
     private let startRecording: ((CGRect) -> Void)?
     private var recordButton: CaptureButton?
     private var toolButtons = [CaptureButton]()
@@ -64,7 +65,8 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     init(snapshot: CaptureFrame, selected: CGRect?, previous: CGRect?, windows: [(CGRect, CGWindowID)],
-         startRecording: ((CGRect) -> Void)? = nil) {
+         recordingSelection: Bool = false, startRecording: ((CGRect) -> Void)? = nil) {
+        self.recordingSelection = recordingSelection
         self.startRecording = startRecording
         self.canvas = snapshot.bounds
         self.scale = snapshot.scale
@@ -443,6 +445,9 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
                 selection = win.0.intersection(canvas)
             }
         }
+        if recordingSelection, case .new = action, selection != nil {
+            record()
+        }
         updateToolbar()
     }
 
@@ -466,6 +471,7 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
             return
         }
         if event.keyCode == 36 || event.keyCode == 76 {
+            if recordingSelection { record(); return }
             finish(.copy)
             return
         }
@@ -479,9 +485,11 @@ final class CaptureEditor: NSView, NSTextFieldDelegate {
         case "D":
             if let previous {
                 selection = previous.intersection(canvas)
+                if recordingSelection { record(); return }
             }
         case "F":
             selection = canvas
+            if recordingSelection { record(); return }
         case "R": record()
         case "T": finish(.pin)
         case "Q": clearMarks()

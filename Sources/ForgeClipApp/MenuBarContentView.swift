@@ -6,12 +6,13 @@ import SwiftUI
 struct MenuBarContentView: View {
     let model: ForgeClipAppModel
     let mode: MenuBarMode
+    var recentCount: Int = 3
 
     var body: some View {
-        let size = MenuLayout.size(for: mode, unavailable: model.runner == nil)
+        let size = MenuLayout.size(for: mode, unavailable: model.runner == nil, recentCount: recentCount)
         Group {
             if let runner = model.runner, let history = model.historyMenuModel {
-                QuickMenu(model: model, mode: mode, runner: runner, history: history)
+                QuickMenu(model: model, mode: mode, recentCount: recentCount, runner: runner, history: history)
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("ForgeClip").font(.headline)
@@ -30,6 +31,7 @@ struct MenuBarContentView: View {
 private struct QuickMenu: View {
     let model: ForgeClipAppModel
     let mode: MenuBarMode
+    var recentCount: Int = 3
     @ObservedObject var runner: ClipboardPollingRunner
     @ObservedObject var history: HistoryMenuModel
     @Environment(\.colorScheme) private var scheme
@@ -41,6 +43,7 @@ private struct QuickMenu: View {
                 row("截图", .capture, CaptureCommand.region.name, primary: true) {
                     model.runCaptureAction(.region)
                 }.help("区域截图")
+                row("选区录屏", nil, CaptureCommand.record.name) { model.runCaptureAction(.record) }
                 row("上次选区", .previous, CaptureCommand.previous.name) {
                     model.runCaptureAction(.previous)
                 }
@@ -53,15 +56,28 @@ private struct QuickMenu: View {
                 row("退出", .quit, action: model.quit).help("退出 ForgeClip")
             } else {
                 standardActions
-                Text("最近").font(.system(size: 11, weight: .medium)).foregroundStyle(MenuPalette.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 16, alignment: .leading)
-                    .padding(.leading, 8).padding(.top, 8).padding(.bottom, 4)
-                recentCopies
+                if recentCount > 0 {
+                    Text(history.pasteAfterSelection ? "最近复制 · 点按粘贴" : "最近复制 · 点按复制")
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(MenuPalette.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 16, alignment: .leading)
+                        .padding(.leading, 8).padding(.top, 8).padding(.bottom, 4)
+                    recentCopies
+                }
                 separator
-                row("历史", .history, .showHistoryPanel, action: model.toggleHistoryPanel)
+                HStack(spacing: 3) {
+                    row("历史", .history, .showHistoryPanel, action: model.toggleHistoryPanel)
+                    footerButton("设置", .settings, model.showSettings)
+                    footerButton("退出 ForgeClip", .quit, model.quit)
+                }
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
+    }
+
+    private func footerButton(_ title: String, _ icon: MenuGlyph, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            icon.view.frame(width: 30, height: 28).contentShape(Rectangle())
+        }.buttonStyle(QuickHover()).help(title).accessibilityLabel(title)
     }
 
     private var separator: some View {
@@ -98,10 +114,6 @@ private struct QuickMenu: View {
                 }
                 Divider()
                 Button(running ? "暂停监听" : "恢复监听", action: toggleMonitoring)
-                if mode == .standard {
-                    Button("设置…", action: model.showSettings)
-                    Button("退出 ForgeClip", action: model.quit)
-                }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(MenuPalette.secondary).frame(width: 20, height: 26)
@@ -141,18 +153,19 @@ private struct QuickMenu: View {
                 .environment(\.colorScheme, .dark)
                 .accessibilityLabel("截图范围")
             }.foregroundStyle(.white).background(MenuPalette.accent, in: RoundedRectangle(cornerRadius: 7))
-            Button {
-                model.runCaptureAction(.pasteImage)
-            } label: {
-                HStack(spacing: 6) {
-                    MenuGlyph.pin.view
-                    Text("贴图")
-                }
-                .frame(width: 80, height: 32)
+            tool("录屏", symbol: "video", command: .record)
+            tool("贴图", symbol: "pin", command: .pasteImage)
+        }.buttonStyle(.plain).font(.system(size: 12, weight: .medium)).frame(height: 32).padding(.horizontal, 3)
+    }
+
+    private func tool(_ title: String, symbol: String, command: CaptureCommand) -> some View {
+        Button { model.runCaptureAction(command) } label: {
+            Label(title, systemImage: symbol).labelStyle(.titleAndIcon)
+                .frame(width: 68, height: 32)
                 .background(MenuPalette.control, in: RoundedRectangle(cornerRadius: 7))
                 .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(MenuPalette.border))
-            }.help("将剪贴板图片贴到桌面")
-        }.buttonStyle(.plain).font(.system(size: 12, weight: .medium)).frame(height: 32).padding(.horizontal, 3)
+                .contentShape(Rectangle())
+        }.help(command == .record ? "框选区域后设置录屏" : "将剪贴板图片贴到桌面")
     }
 
     private var recentCopies: some View {
@@ -162,7 +175,7 @@ private struct QuickMenu: View {
                     .font(.callout).foregroundStyle(MenuPalette.secondary)
             } else {
                 ForEach(history.quickItems) { item in
-                    QuickClipRow(item: item) {
+                    QuickClipRow(item: item, showSource: history.showSourceApp, autoPaste: history.pasteAfterSelection) {
                         model.dismissMenu?()
                         _ = history.paste(id: item.id)
                     }.contextMenu {
@@ -178,16 +191,17 @@ private struct QuickMenu: View {
                     }
                 }
             }
-        }.frame(height: 102, alignment: history.quickItems.isEmpty ? .center : .top)
+        }.frame(height: CGFloat(recentCount * 34), alignment: history.quickItems.isEmpty ? .center : .top)
     }
 
     private func row(
-        _ title: String, _ glyph: MenuGlyph, _ shortcut: KeyboardShortcuts.Name? = nil,
+        _ title: String, _ glyph: MenuGlyph?, _ shortcut: KeyboardShortcuts.Name? = nil,
         primary: Bool = false, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                glyph.view.frame(width: 16)
+                if let glyph { glyph.view.frame(width: 16) }
+                else { Image(systemName: "video").frame(width: 16) }
                 Text(title).lineLimit(1).fixedSize()
                 Spacer(minLength: 4)
                 if let key = shortcut?.shortcut {
@@ -224,6 +238,8 @@ private struct QuickHover: ButtonStyle {
 
 private struct QuickClipRow: View {
     let item: HistoryMenuItem
+    let showSource: Bool
+    let autoPaste: Bool
     let action: () -> Void
 
     private var preview: String {
@@ -256,6 +272,6 @@ private struct QuickClipRow: View {
                 Text(RelativeTimeLabel.text(for: item.lastCopiedAt)).font(.system(size: 10.5))
                     .foregroundStyle(MenuPalette.secondary).fixedSize()
             }.padding(.horizontal, 6).frame(height: 34).contentShape(Rectangle())
-        }.buttonStyle(QuickHover()).help("粘贴 · \(item.sourceLabel)")
+        }.buttonStyle(QuickHover()).help((autoPaste ? "粘贴" : "复制") + (showSource ? " · " + item.sourceLabel : ""))
     }
 }

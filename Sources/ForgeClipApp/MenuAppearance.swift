@@ -2,10 +2,11 @@ import AppKit
 import SwiftUI
 
 enum MenuLayout {
-    static func size(for mode: MenuBarMode, unavailable: Bool = false) -> CGSize {
+    static func size(for mode: MenuBarMode, unavailable: Bool = false, recentCount: Int = 3) -> CGSize {
         if unavailable { return CGSize(width: 248, height: 138) }
-        // 6pt insets; the standard menu reserves three single-line previews.
-        return mode == .standard ? CGSize(width: 268, height: 246) : CGSize(width: 248, height: 224)
+        if mode == .minimal { return CGSize(width: 248, height: 252) }
+        let recent = recentCount > 0 ? 28 + min(5, recentCount) * 34 : 0
+        return CGSize(width: 282, height: 116 + recent)
     }
 }
 

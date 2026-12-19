@@ -7,8 +7,9 @@ struct CaptureDestination: Sendable {
     let format: String
     let quality: Double
 
-    init(defaults: UserDefaults = .standard) {
-        path = defaults.string(forKey: "capture.folder") ?? ""
+    init(defaults: UserDefaults = .standard, recording: Bool = false) {
+        let recordings = defaults.string(forKey: RecordingPreferences.folderKey) ?? ""
+        path = recording && !recordings.isEmpty ? recordings : defaults.string(forKey: "capture.folder") ?? ""
         let value = defaults.string(forKey: "capture.format") ?? "png"
         format = ["jpg", "tiff"].contains(value) ? value : "png"
         quality = defaults.object(forKey: "capture.quality") as? Double ?? 0.9
@@ -67,11 +68,16 @@ final class CaptureOutputPipeline {
     let archive: CaptureArchive
     let runner: ClipboardPollingRunner
     let settings: SettingsService
+    static let historyKey = "capture.includeInHistory"
+    private let defaults: UserDefaults
+    private var includeInHistory: Bool { defaults.object(forKey: Self.historyKey) as? Bool ?? true }
     let board: NSPasteboard
     var changed: (() -> Void)?
     private(set) var busy = false
 
-    init(path: String, runner: ClipboardPollingRunner, settings: SettingsService, board: NSPasteboard = .general) {
+    init(path: String, runner: ClipboardPollingRunner, settings: SettingsService, board: NSPasteboard = .general,
+         defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         self.runner = runner
         self.settings = settings
         self.board = board
@@ -94,11 +100,11 @@ final class CaptureOutputPipeline {
         }
         busy = true
         let revision = board.changeCount
-        let destination = CaptureDestination()
+        let destination = CaptureDestination(defaults: defaults)
         let session = runner.session
         let checker = SettingsAppExclusionChecker(settingsService: settings)
         let sources = visibleSources + [source].compactMap { $0 }
-        let recording = allowHistory && runner.status.isRunning && !sources.contains(where: checker.isExcluded)
+        let recording = includeInHistory && allowHistory && runner.status.isRunning && !sources.contains(where: checker.isExcluded)
         let scale = frame.scale
         let operation = Task.detached(priority: .userInitiated) {
             frame.render(rect, marks: marks, detach: action == .pin)
@@ -145,7 +151,7 @@ final class CaptureOutputPipeline {
                     message = (copied ? "图片已复制" : "图片已贴到桌面") + "，保存失败，请在设置中更换目录"
                 }
             }
-            if recording, runner.status.isRunning, session == runner.session,
+            if recording, includeInHistory, runner.status.isRunning, session == runner.session,
                 !sources.contains(where: checker.isExcluded)
             {
                 do {

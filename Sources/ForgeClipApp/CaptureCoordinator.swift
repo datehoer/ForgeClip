@@ -3,7 +3,7 @@ import ForgeClipAppSupport
 import ForgeClipCore
 @preconcurrency import ScreenCaptureKit
 
-enum CaptureMode { case area, window, full, previous }
+enum CaptureMode { case area, record, window, full, previous }
 
 /// Use the same exception for WindowServer hit testing and ScreenCaptureKit pixels.
 /// Only the actual settings window qualifies, regardless of its floating level.
@@ -163,7 +163,8 @@ final class CaptureCoordinator: NSObject {
                 guard generation == ticket else { return }
 
                 let frame = CaptureFrame(image: image, size: local.size)
-                let editor = CaptureEditor(snapshot: frame, selected: selected, previous: previous, windows: hits) {
+                let editor = CaptureEditor(snapshot: frame, selected: selected, previous: previous, windows: hits,
+                                           recordingSelection: mode == .record) {
                     [weak self] rect in
                     guard let self, generation == ticket else { return }
                     guard let region = try? RecordingRegion(selection: rect, displaySize: local.size,

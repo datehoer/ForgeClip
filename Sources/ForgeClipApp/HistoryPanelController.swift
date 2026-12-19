@@ -203,7 +203,7 @@ struct HistoryPanelRootView: View {
             }
             Divider()
             HistoryPanelStatusBar(
-                runner: runner, loadedCount: history.items.count, totalCount: history.totalItemCount,
+                runner: runner, autoPaste: history.pasteAfterSelection, loadedCount: history.items.count, totalCount: history.totalItemCount,
                 error: history.lastErrorMessage
             ) {
                 isClearHistoryConfirmationPresented = true
@@ -405,7 +405,7 @@ struct HistoryPanelRootView: View {
                                     )
                                     .padding(.top, index == 0 ? 0 : 8)
                             }
-                            HistoryRow(item: item, selected: item.id == selected, index: index)
+                            HistoryRow(item: item, selected: item.id == selected, index: index, showSource: history.showSourceApp)
                                 .onTapGesture { history.select(id: item.id) }
                                 .contextMenu {
                                     if isImage(item) { Button("贴到桌面") { pinImageAction(item) } }
@@ -475,7 +475,7 @@ struct HistoryPanelRootView: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity).studioBox(Studio.elevated, radius: 10)
             HStack(spacing: 14) {
-                Text("来源 \(item.sourceLabel)").truncationMode(.middle)
+                if history.showSourceApp { Text("来源 \(item.sourceLabel)").truncationMode(.middle) }
                 Text("复制 \(item.copyCount) 次").fixedSize()
                 Text("粘贴 \(item.pasteCount) 次").fixedSize()
                 Text(relativeTime(for: item.lastCopiedAt)).fixedSize()
@@ -488,7 +488,7 @@ struct HistoryPanelRootView: View {
                     Button("纯文本粘贴  ⌘↩") { paste(item, plain: true) }.keyboardShortcut(.return, modifiers: .command)
                 }
                 Spacer()
-                Button("粘贴到当前应用  ↩") { paste(item) }.keyboardShortcut(.return, modifiers: []).buttonStyle(
+                Button(history.pasteAfterSelection ? "粘贴到当前应用  ↩" : "复制并关闭  ↩") { paste(item) }.keyboardShortcut(.return, modifiers: []).buttonStyle(
                     StudioButton(primary: true))
             }.buttonStyle(StudioButton())
         }.padding(.horizontal, 16).padding(.vertical, 14)
@@ -576,6 +576,7 @@ struct HistoryPanelRootView: View {
 
 private struct HistoryPanelStatusBar: View {
     @ObservedObject var runner: ClipboardPollingRunner
+    var autoPaste: Bool
     var loadedCount: Int
     var totalCount: Int
     var error: String?
@@ -593,7 +594,7 @@ private struct HistoryPanelStatusBar: View {
                 error == nil ? Studio.muted : Studio.danger
             ).lineLimit(1)
             Spacer()
-            Text("↑ ↓ 选择   ↩ 粘贴   ⌘P 置顶   Esc 关闭   ·")
+            Text("↑ ↓ 选择   ↩ \(autoPaste ? "粘贴" : "复制")   ⌘P 置顶   Esc 关闭   ·")
             Button("清空历史…", action: clearAction).buttonStyle(.plain).foregroundStyle(Studio.danger).disabled(
                 totalCount == 0)
         }.font(.system(size: 11)).foregroundStyle(Studio.muted).frame(height: 34).padding(.horizontal, 14)
@@ -631,6 +632,7 @@ private struct HistoryRow: View {
     var item: HistoryMenuItem
     var selected: Bool
     var index: Int
+    var showSource: Bool
     @State private var hovered = false
     var body: some View {
         let kind = RowKind(item)
@@ -642,8 +644,8 @@ private struct HistoryRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.preview).font(.system(size: 12, design: kind.code ? .monospaced : .default)).lineLimit(1)
                 HStack(spacing: 5) {
-                    Text(item.sourceLabel).foregroundStyle(Studio.secondary)
-                    Text("·  " + RelativeTimeLabel.text(for: item.lastCopiedAt)).foregroundStyle(Studio.muted)
+                    if showSource { Text(item.sourceLabel + "  ·").foregroundStyle(Studio.secondary) }
+                    Text(RelativeTimeLabel.text(for: item.lastCopiedAt)).foregroundStyle(Studio.muted)
                     if item.copyCount > 1 { Text("×\(item.copyCount)").foregroundStyle(Studio.bright) }
                 }.font(.system(size: 11)).lineLimit(1)
             }.frame(maxWidth: .infinity, alignment: .leading)

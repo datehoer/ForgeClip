@@ -67,7 +67,11 @@ struct CapturePrivacyTests {
         let runner = services.pollingRunner
         runner.start(interval: 3600)
         defer { runner.stop() }
-        let output = CaptureOutputPipeline(path: path, runner: runner, settings: services.settingsService, board: board)
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let output = CaptureOutputPipeline(path: path, runner: runner, settings: services.settingsService,
+                                           board: board, defaults: defaults)
         let frame = try sample(1600, 1000)
         let unknown = CGRect(x: 10, y: 300, width: 50, height: 50)
         let map = CapturePrivacy(windows: [
@@ -80,6 +84,13 @@ struct CapturePrivacyTests {
         #expect(map.sources(in: unknown) == nil)
         #expect(map.sources(in: frame.bounds) == nil)
         let db = try SQLiteClipStore(path: path)
+        defaults.set(false, forKey: CaptureOutputPipeline.historyKey)
+        output.submit(frame, rect: a, marks: [], action: .copy, source: allowed, position: nil)
+        for _ in 0..<200 where output.busy { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(board.data(forType: .png) != nil && !output.busy)
+        #expect(runner.poll().lastResult == .unchanged)
+        #expect(try db.itemCount() == 0)
+        defaults.removeObject(forKey: CaptureOutputPipeline.historyKey)
         for rect in [b, a.union(b), unknown, frame.bounds, a] {
             let sources = map.sources(in: rect)
             let previous = board.changeCount

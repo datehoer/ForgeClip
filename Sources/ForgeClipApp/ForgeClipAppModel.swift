@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import Foundation
 import ForgeClipAppSupport
+import ForgeClipCore
 @preconcurrency import KeyboardShortcuts
 
 @MainActor
@@ -27,6 +28,7 @@ final class ForgeClipAppModel: ObservableObject {
         dismissMenu?()
         if historyPanelModel?.isPresented == true { historyPanelController?.hide() }
         switch action {
+        case .record: capture.start(.record, settingsWindowID: settingsWindowController.captureWindowID)
         case .region: capture.start(.area, settingsWindowID: settingsWindowController.captureWindowID)
         case .window: capture.start(.window, settingsWindowID: settingsWindowController.captureWindowID)
         case .display: capture.start(.full, settingsWindowID: settingsWindowController.captureWindowID)
@@ -43,8 +45,8 @@ final class ForgeClipAppModel: ObservableObject {
     }
 
     init(environment: [String: String] = ProcessInfo.processInfo.environment,
-         startBackgroundServices: Bool = true) {
-        startAtLaunch(environment: environment, startBackgroundServices: startBackgroundServices)
+         startBackgroundServices: Bool = true, pasteboardReader: PasteboardReading = SystemPasteboardReader()) {
+        startAtLaunch(environment: environment, startBackgroundServices: startBackgroundServices, pasteboardReader: pasteboardReader)
     }
 
     func startMonitoring() {
@@ -77,7 +79,10 @@ final class ForgeClipAppModel: ObservableObject {
         }
 
         dismissMenu?()
-        settingsWindowController.show(model: settingsEditorModel, databasePath: databasePath)
+        settingsWindowController.show(model: settingsEditorModel, databasePath: databasePath, runner: runner) {
+            [weak self] enabled in
+            if enabled { self?.startMonitoring() } else { self?.stopMonitoring() }
+        }
     }
 
     func toggleHistoryPanel() {
@@ -91,10 +96,14 @@ final class ForgeClipAppModel: ObservableObject {
         historyPanelController.toggle()
     }
 
-    private func startAtLaunch(environment: [String: String], startBackgroundServices: Bool) {
+    private func startAtLaunch(environment: [String: String], startBackgroundServices: Bool,
+                               pasteboardReader: PasteboardReading) {
         do {
             let resolvedPath = try ForgeClipAppBootstrap.databasePath(environment: environment)
-            let services = try ForgeClipAppBootstrap.makeAppServices(databasePath: resolvedPath)
+            let services = try ForgeClipAppBootstrap.makeAppServices(
+                databasePath: resolvedPath,
+                settingsPath: startBackgroundServices ? nil : resolvedPath + ".settings.json",
+                pasteboardReader: pasteboardReader)
             databasePath = resolvedPath
             runner = services.pollingRunner
             historyMenuModel = services.historyMenuModel
@@ -130,7 +139,7 @@ final class ForgeClipAppModel: ObservableObject {
         hotkeyTasks = CaptureCommand.allCases.map { command in
             Task { [weak self] in
                 // Freeze on the first press, without recapturing during key repeat.
-                let onPress = [.region, .previous, .display, .window].contains(command)
+                let onPress = [.region, .record, .previous, .display, .window].contains(command)
                 var held = false
                 for await event in KeyboardShortcuts.events(for: command.name) {
                     switch event {

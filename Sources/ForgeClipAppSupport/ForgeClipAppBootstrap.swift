@@ -82,7 +82,9 @@ public enum ForgeClipAppBootstrap {
             pasteService: pasteService,
             limit: settings.maxHistoryCount
         )
+        historyMenuModel.applySettings(settings)
         let settingsEditorModel = SettingsEditorModel(settingsService: settingsService)
+        settingsEditorModel.didSave = { [weak historyMenuModel] in historyMenuModel?.applySettings($0) }
 
         return ForgeClipAppServices(
             pollingRunner: runner,
